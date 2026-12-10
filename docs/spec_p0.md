@@ -50,6 +50,19 @@
 | `3'd3` | 潛艇（Submarine） | 3 |
 | `3'd4` | 驅逐艦（Destroyer） | 2 |
 
+### 所有定義一覽
+
+| 分類 | 巨集名稱與數值 | 用途與使用模組 |
+| --- | --- | --- |
+| **棋盤與艦隊幾何** | `BOARD_SIZE` (`4'd10`)、`MAX_COORD` (`4'd9`)、`TOTAL_HP` (`5'd17`)、`NUM_SHIPS` (`3'd5`) | 統一 10×10 邊界、座標鉗制上限、初始總血量與 5 艘船數量（`input_ctrl`、`board_mem`、`ship_checker`、`main_fsm`） |
+| **2-bit 格子狀態編碼** | `CELL_EMPTY` (`2'b00`)、`CELL_SHIP` (`2'b01`)、`CELL_MISS` (`2'b10`)、`CELL_HIT` (`2'b11`) | 統一棋盤儲存與判讀標準（`board_mem`、`ship_checker`、`main_fsm`、`ai_engine`、`vga_renderer`） |
+| **棋盤選擇碼** | `BOARD_PLAYER` (`1'b0`)、`BOARD_AI` (`1'b1`) | 切換讀寫對象為玩家盤或 AI 盤（`board_mem`、`ship_checker`、`main_fsm`、`vga_renderer`） |
+| **擺船方向碼** | `ORIENT_H` (`1'b0`)、`ORIENT_V` (`1'b1`) | 統一水平向右（X 遞增）與垂直向下（Y 遞增）定義（`ship_checker`、`main_fsm`、`vga_renderer`） |
+| **8 狀態 FSM 狀態碼** | `S_IDLE` (`3'd0`)、`S_PLACE_PLAYER` (`3'd1`)、`S_PLACE_AI` (`3'd2`)、`S_PLAYER_TURN` (`3'd3`)、`S_CHECK_WIN_P` (`3'd4`)、`S_AI_DELAY` (`3'd5`)、`S_AI_TURN` (`3'd6`)、`S_GAME_OVER` (`3'd7`) | 供主控切換流程、VGA 切換畫面與敵艦遮罩、HUD 顯示狀態燈（`main_fsm`、`vga_renderer`、`hud_ctrl`） |
+| **勝負狀態碼** | `WIN_NONE` (`2'b00`)、`WIN_PLAYER` (`2'b01`)、`WIN_AI` (`2'b10`) | 傳遞對戰結果給終局畫面與 `LEDR[9:8]`（`main_fsm`、`vga_renderer`、`hud_ctrl`） |
+| **預設延遲週期（50 MHz）** | `DEF_DEBOUNCE_CYCLES` (`20'd500_000`，10 ms)、`DEF_AI_DELAY_CYCLES` (`25'd25_000_000`，0.5 s) | 作為模組 `parameter` 的預設值，方便 Testbench 覆寫縮短模擬時間（`input_ctrl`、`main_fsm`、`top_battleship`）
+|
+
 ---
 
 ## 3. 主控狀態機（`main_fsm`）狀態表
