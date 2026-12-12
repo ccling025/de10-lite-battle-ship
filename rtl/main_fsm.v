@@ -61,9 +61,6 @@ module main_fsm #(
 
     // AI Control (to ai_engine)
     output reg        o_ai_req
-
-    // Free-running random value for AI ship placement
-    output reg  [8:0] o_rand_val
 );
 
     // TODO (Member 4):
@@ -79,9 +76,10 @@ module main_fsm #(
     reg [3:0] r_prev_x;
     reg [3:0] r_prev_y;
     reg [3:0] r_prev_orient;
+    reg [2:0] r_prev_idx;
     
-    reg [3:0] r_ship_len;
-    reg [3:0] r_wr_cnt;
+    reg [2:0] r_ship_len;
+    reg [2:0] r_wr_cnt;
 
     // Temporary stub for clean compilation
     always @(posedge i_clk) begin
@@ -89,7 +87,7 @@ module main_fsm #(
             // default
             o_game_state       <= `S_IDLE;
             o_winner           <= `WIN_NONE;
-            //o_cur_ship_idx     <= 3'd0;
+            o_cur_ship_idx     <= 3'd0;
             o_place_valid      <= 1'b0;
             o_player_hp        <= `TOTAL_HP;
             o_ai_hp            <= `TOTAL_HP;
@@ -106,15 +104,15 @@ module main_fsm #(
             o_chk_board_sel    <= `BOARD_PLAYER;
             o_chk_x            <= 4'd0;
             o_chk_y            <= 4'd0;
-            //o_chk_orient       <= `ORIENT_H;
-            //o_chk_ship_idx     <= 3'd0;
+            o_chk_orient       <= `ORIENT_H;
+            o_chk_ship_idx     <= 3'd0;
             o_ai_req           <= 1'b0;
 
             // custom
             r_phase            <= 3'd0;
 
         end else begin
-            //o_clear_all <= 1'b0;
+            o_clear_all <= 1'b0;
             o_wr_en     <= 1'b0;
             o_chk_start <= 1'b0;
             o_ai_req    <= 1'b0;
@@ -125,17 +123,18 @@ module main_fsm #(
                             o_clear_all    <= 1'b1;
                             o_player_hp    <= `TOTAL_HP;
                             o_ai_hp        <= `TOTAL_HP;
-                            o_cur_ship_idx <= 3'd0;;
+                            o_cur_ship_idx <= 3'd0;
                             o_chk_orient   <= `ORIENT_H;
                             o_chk_ship_idx <= 3'd0;
                             o_winner       <= `WIN_NONE;
+                            r_phase        <= 3'd1;
                         end
                         3'd1: begin // 等待玩家確認
                             if (i_confirm_pulse) begin
                                 o_game_state <= `S_PLACE_PLAYER;
                                 r_phase      <= 3'd0;
                                 o_clear_all  <= 1'b0;
-                                r_prev_x     <= 3'hF; // 大於9 保證S_PLACE_PLAYER會馬上檢查
+                                r_prev_x     <= 4'hF; // 大於9 保證S_PLACE_PLAYER會馬上檢查
                             end
                         end
                         default: r_phase <= 3'd0;
@@ -145,15 +144,16 @@ module main_fsm #(
                 `S_PLACE_PLAYER: begin
                     case (r_phase)
                         3'd0: begin // 等待輸入有變化
-                            if ((i_cursor_x != r_prev_x) || (i_cursor_y != r_prev_y) || (i_orient != r_prev_orient)) begin
+                            if ((i_cursor_x != r_prev_x) || (i_cursor_y != r_prev_y) || (i_orient != r_prev_orient) || (o_cur_ship_idx != r_prev_idx)) begin
                                 o_chk_start     <= 1'b1;
                                 o_chk_board_sel <= `BOARD_PLAYER;
                                 r_prev_x        <= i_cursor_x;
                                 r_prev_y        <= i_cursor_y;
                                 r_prev_orient   <= i_orient;
+                                r_prev_idx      <= o_cur_ship_idx;
                                 o_chk_x         <= i_cursor_x;
                                 o_chk_y         <= i_cursor_y;
-                                o_prev_orient   <= i_orient;
+                                o_chk_orient    <= i_orient;
                                 o_chk_ship_idx  <= o_cur_ship_idx;
                                 r_phase         <= 3'd1;
                             end else begin
@@ -185,13 +185,14 @@ module main_fsm #(
                             o_wr_y         <= r_prev_orient ? r_prev_y + r_wr_cnt : r_prev_y;
                             o_wr_data      <= `CELL_SHIP;
                             r_wr_cnt       <= r_wr_cnt + 3'd1;
-                            if (r_ship_len == r_wr_cnt) begin
+                            if (r_ship_len - 3'd1 == r_wr_cnt) begin
                                 if (o_cur_ship_idx == 3'd4) begin
-                                    o_game_state <= `S_PLACE_AI;
-                                    r_phase      <= 3'd0;
+                                    o_game_state   <= `S_PLACE_AI;
+                                    r_phase        <= 3'd0;
+                                    o_cur_ship_idx <= 3'd0;
                                 end else begin
                                     r_phase        <= 3'd0;
-                                    o_chk_ship_idx <= o_chk_ship_idx + 3'd1;
+                                    o_cur_ship_idx <= o_cur_ship_idx + 3'd1;
                                 end 
                             end
                         end
@@ -201,7 +202,61 @@ module main_fsm #(
                 end
 
                 `S_PLACE_AI: begin
-                    
+                    case (r_phase)
+                        3'd0: begin // 用 i_rand_val 決定 x, y, orient
+                            if (o_place_valid) begin
+                                o_place_valid <= 1'b0;
+                                r_phase       <= 3'd2;
+                                r_wr_cnt      <= 3'd0;
+                                case (o_chk_ship_idx) 
+                                    3'd0: r_ship_len       <= 3'd5;
+                                    3'd1: r_ship_len       <= 3'd4;
+                                    3'd2, 3'd3: r_ship_len <= 3'd3;
+                                    default: r_ship_len    <= 3'd2;
+                                endcase
+                            end else begin
+                                if (i_rand_val [3:0] < 4'd10 && i_rand_val[7:4] < 4'd10) begin // 讓 0~9 出現機率更平均
+                                    o_chk_start     <= 1'b1;
+                                    o_chk_board_sel <= `BOARD_AI;
+                                    r_prev_x        <= i_rand_val[3:0];
+                                    r_prev_y        <= i_rand_val[7:4];
+                                    r_prev_orient   <= i_rand_val[8];
+                                    o_chk_x         <= i_rand_val[3:0];
+                                    o_chk_y         <= i_rand_val[7:4];
+                                    o_chk_orient    <= i_rand_val[8];
+                                    o_chk_ship_idx  <= o_cur_ship_idx;
+                                    r_phase         <= 3'd1;
+                                end
+                            end
+                        end
+
+                        3'd1: begin // 等待 ship_checker 檢查
+                            if (i_chk_done) begin
+                                o_place_valid <= i_chk_valid;
+                                r_phase       <= 3'd0;
+                            end
+                        end
+                        
+                        3'd2: begin // 寫入座標
+                            o_wr_en        <= 1'b1;
+                            o_wr_board_sel <= `BOARD_AI;
+                            o_wr_x         <= r_prev_orient ? r_prev_x : r_prev_x + r_wr_cnt;
+                            o_wr_y         <= r_prev_orient ? r_prev_y + r_wr_cnt : r_prev_y;
+                            o_wr_data      <= `CELL_SHIP;
+                            r_wr_cnt       <= r_wr_cnt + 3'd1;
+                            if (r_ship_len - 3'd1 == r_wr_cnt) begin
+                                if (o_cur_ship_idx == 3'd4) begin
+                                    o_game_state <= `S_PLAYER_TURN;
+                                    r_phase      <= 3'd0;
+                                end else begin
+                                    r_phase        <= 3'd0;
+                                    o_cur_ship_idx <= o_cur_ship_idx + 3'd1;
+                                end 
+                            end
+                        end
+                        
+                        default: r_phase <= 3'd0;
+                    endcase
                 end
 
                 `S_PLAYER_TURN: begin
