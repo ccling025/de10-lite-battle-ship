@@ -81,6 +81,8 @@ module main_fsm #(
     reg  [2:0] r_ship_len;
     reg  [2:0] r_wr_cnt;
 
+    reg [24:0] r_time_cnt;
+
     // Temporary stub for clean compilation
     always @(posedge i_clk) begin
         if (!i_rst_n) begin
@@ -307,15 +309,37 @@ module main_fsm #(
                         o_game_state <= `S_GAME_OVER;
                     end else begin
                         o_game_state <= `S_AI_DELAY;
+                        r_time_cnt   <= 25'd0;
                     end
                 end
 
                 `S_AI_DELAY: begin
+                    case (r_phase)
+                        3'd0: begin // 等待 0.5 秒
+                            if (r_time_cnt == `AI_DELAY_CYCLES - 1) begin
+                                r_count <= 25'd0;
+                                r_phase <= 3'd1;
+                            end else begin
+                                r_time_cnt <= r_time_cnt + 1'd1;
+                            end
+                        end
 
+                        3'd1: begin
+                            o_game_state <= `S_AI_TURN;
+                            r_count      <= 25'd0;
+                            r_phase      <= 3'd0;
+                            o_ai_req     <= 1'b1;
+                        end
+                        
+                        default: begin
+                            r_count <= 25'd0;
+                            r_phase <= 3'd0;
+                        end
+                    endcase
                 end
 
                 `S_AI_TURN: begin
-
+                    
                 end
 
                 `S_GAME_OVER: begin
