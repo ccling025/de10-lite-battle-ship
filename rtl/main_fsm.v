@@ -302,11 +302,16 @@ module main_fsm #(
                 end
 
                 `S_CHECK_WIN_P: begin
-                    
+                    if (o_ai_hp == 5'd0) begin
+                        o_winner     <= `WIN_PLAYER;
+                        o_game_state <= `S_GAME_OVER;
+                    end else begin
+                        o_game_state <= `S_AI_DELAY;
+                    end
                 end
 
                 `S_AI_DELAY: begin
-                    
+
                 end
 
                 `S_AI_TURN: begin
