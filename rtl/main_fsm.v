@@ -271,10 +271,12 @@ module main_fsm #(
                                 r_prev_x           <= i_cursor_x;
                                 r_prev_y           <= i_cursor_y;
                                 r_phase            <= 3'd1;
+                            end else begin
+                                r_phase <= 3'd0;
                             end
                         end
                         3'd1: begin // 查詢敵方盤目
-                            case (i_confirm_pulse)
+                            case (i_rd_fsm_data)
                                 `CELL_EMPTY: begin
                                     o_wr_en        <= 1'b1;
                                     o_wr_board_sel <= `BOARD_AI;
@@ -339,7 +341,61 @@ module main_fsm #(
                 end
 
                 `S_AI_TURN: begin
-                    
+                    case (r_phase)
+                        3'd0: begin
+                            if (i_ai_valid) begin
+                                o_rd_fsm_board_sel <= `BOARD_PLAYER;
+                                o_rd_fsm_x         <= i_cursor_x;
+                                o_rd_fsm_y         <= i_cursor_y;
+                                r_prev_x           <= i_cursor_x;
+                                r_prev_y           <= i_cursor_y;
+                                r_phase            <= 3'd1;
+                            end else begin
+                                r_phase <= 3'd0;
+                            end
+                        end
+
+                        3'd1: begin
+                            case (i_rd_fsm_data)
+                                `CELL_EMPTY: begin
+                                    o_wr_en        <= 1'b1;
+                                    o_wr_board_sel <= `BOARD_PLAYER;
+                                    o_wr_x         <= r_prev_x;
+                                    o_wr_y         <= r_prev_y;
+                                    o_wr_data      <= `CELL_MISS;
+                                    r_phase        <= 3'd2;
+                                end
+
+                                `CELL_SHIP: begin
+                                    o_wr_en        <= 1'b1;
+                                    o_wr_board_sel <= `BOARD_PLAYER;
+                                    o_wr_x         <= r_prev_x;
+                                    o_wr_y         <= r_prev_y;
+                                    o_wr_data      <= `CELL_HIT;
+                                    o_ai_hp        <= o_player_hp - 5'd1;
+                                    r_phase        <= 3'd2;
+                                end 
+
+                                default: begin
+                                    o_ai_req <= 1'b1;
+                                    r_phase  <= 3'd0;
+                                end
+                            endcase
+                        end
+
+                        3'd2: begin
+                            if (o_player_hp == 5'd0) begin
+                                o_winner     <= `WIN_AI;
+                                o_game_state <= `S_GAME_OVER;
+                                r_phase      <= 3'd0;
+                            end else begin
+                                o_game_state <= `S_PLAYER_TURN;
+                                r_phase      <= 3'd0;
+                            end
+                        end
+
+                        default: r_phase <= 3'd0;
+                    endcase
                 end
 
                 `S_GAME_OVER: begin
