@@ -1,1 +1,71 @@
-Hello World
+`include "battleship_defs.vh"
+
+module board_mem (
+    input  wire       i_clk,
+    input  wire       i_rst_n,
+
+    input  wire       i_clear_all,         
+    input  wire       i_wr_en,             
+    input  wire       i_wr_board_sel,      
+    input  wire [3:0] i_wr_x,              
+    input  wire [3:0] i_wr_y,              
+    input  wire [1:0] i_wr_data,           
+
+    input  wire       i_rd_fsm_board_sel,
+    input  wire [3:0] i_rd_fsm_x,
+    input  wire [3:0] i_rd_fsm_y,
+    output wire [1:0] o_rd_fsm_data,
+
+    input  wire       i_rd_chk_board_sel,
+    input  wire [3:0] i_rd_chk_x,
+    input  wire [3:0] i_rd_chk_y,
+    output wire [1:0] o_rd_chk_data,
+
+    input  wire [3:0] i_rd_ai_x,
+    input  wire [3:0] i_rd_ai_y,
+    output wire [1:0] o_rd_ai_data,
+
+    input  wire       i_rd_vga_board_sel,
+    input  wire [3:0] i_rd_vga_x,
+    input  wire [3:0] i_rd_vga_y,
+    output wire [1:0] o_rd_vga_data
+);
+
+    reg [1:0] r_player_board [0:99];
+    reg [1:0] r_ai_board [0:99];
+
+    wire [6:0] w_wr_addr;
+    wire [6:0] w_rd_fsm_addr;
+    wire w_wr_valid;
+    wire w_rd_fsm_valid;
+
+    assign w_wr_addr = i_wr_y * `BOARD_SIZE + i_wr_x;
+    assign w_rd_fsm_addr = i_rd_fsm_y * `BOARD_SIZE + i_rd_fsm_x;
+
+    assign w_wr_valid = (i_wr_x <= `MAX_COORD) &&
+                        (i_wr_y <= `MAX_COORD);
+    assign w_rd_fsm_valid = (i_rd_fsm_x <= `MAX_COORD) &&
+                            (i_rd_fsm_y <= `MAX_COORD);
+
+    always @(posedge i_clk) begin
+        if (i_wr_en && w_wr_valid) begin
+            if (i_wr_board_sel == `BOARD_PLAYER)
+                r_player_board[w_wr_addr] <= i_wr_data;
+            else
+                r_ai_board[w_wr_addr] <= i_wr_data;
+        end
+    end
+
+    assign w_rd_fsm_data = 
+    (i_rd_fsm_board_sel == `BOARD_PLAYER) ?
+    r_player_board[w_rd_fsm_addr] :
+    r_ai_board[w_rd_fsm_addr];
+
+    assign o_rd_fsm_data =
+    w_rd_fsm_valid ? w_rd_fsm_data : `CELL_EMPTY;
+
+    assign o_rd_chk_data = `CELL_EMPTY;
+    assign o_rd_ai_data  = `CELL_EMPTY;
+    assign o_rd_vga_data = `CELL_EMPTY;
+
+endmodule
