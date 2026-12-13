@@ -71,15 +71,15 @@ module main_fsm #(
     // 4. In S_PLAYER_TURN: ignore already-fired cells (MISS/HIT); update cell & ai_hp
     // 5. In S_AI_DELAY: wait AI_DELAY_CYCLES then pulse o_ai_req
 
-    reg [2:0] r_phase; // 8個state裡面分別的小階段
+    reg  [2:0] r_phase; // 8個state裡面分別的小階段
 
-    reg [3:0] r_prev_x;
-    reg [3:0] r_prev_y;
-    reg [3:0] r_prev_orient;
-    reg [2:0] r_prev_idx;
+    reg  [3:0] r_prev_x;
+    reg  [3:0] r_prev_y;
+    reg  [3:0] r_prev_orient;
+    reg  [2:0] r_prev_idx;
     
-    reg [2:0] r_ship_len;
-    reg [2:0] r_wr_cnt;
+    reg  [2:0] r_ship_len;
+    reg  [2:0] r_wr_cnt;
 
     // Temporary stub for clean compilation
     always @(posedge i_clk) begin
@@ -220,10 +220,10 @@ module main_fsm #(
                                     o_chk_board_sel <= `BOARD_AI;
                                     r_prev_x        <= i_rand_val[3:0];
                                     r_prev_y        <= i_rand_val[7:4];
-                                    r_prev_orient   <= i_rand_val[8];
+                                    r_prev_orient   <= ^i_rand_val; // 對所有 i_rand_val 裡面的值做 xor
                                     o_chk_x         <= i_rand_val[3:0];
                                     o_chk_y         <= i_rand_val[7:4];
-                                    o_chk_orient    <= i_rand_val[8];
+                                    o_chk_orient    <= ^i_rand_val;
                                     o_chk_ship_idx  <= o_cur_ship_idx;
                                     r_phase         <= 3'd1;
                                 end
@@ -260,15 +260,53 @@ module main_fsm #(
                 end
 
                 `S_PLAYER_TURN: begin
+                    case (r_phase)
+                        3'd0: begin // 等待玩家點擊
+                            if (i_confirm_pulse) begin
+                                o_rd_fsm_board_sel <= `BOARD_AI;
+                                o_rd_fsm_x         <= i_cursor_x;
+                                o_rd_fsm_y         <= i_cursor_y;
+                                r_prev_x           <= i_cursor_x;
+                                r_prev_y           <= i_cursor_y;
+                                r_phase            <= 3'd1;
+                            end
+                        end
+                        3'd1: begin // 查詢敵方盤目
+                            case (i_confirm_pulse)
+                                `CELL_EMPTY: begin
+                                    o_wr_en        <= 1'b1;
+                                    o_wr_board_sel <= `BOARD_AI;
+                                    o_wr_x         <= r_prev_x;
+                                    o_wr_y         <= r_prev_y;
+                                    o_wr_data      <= `CELL_MISS;
+                                    o_game_state   <= `S_CHECK_WIN_P;
+                                    r_phase        <= 3'd0;
+                                end
 
+                                `CELL_SHIP: begin
+                                    o_wr_en        <= 1'b1;
+                                    o_wr_board_sel <= `BOARD_AI;
+                                    o_wr_x         <= r_prev_x;
+                                    o_wr_y         <= r_prev_y;
+                                    o_wr_data      <= `CELL_HIT;
+                                    o_ai_hp        <= o_ai_hp - 5'd1;
+                                    o_game_state   <= `S_CHECK_WIN_P;
+                                    r_phase        <= 3'd0;
+                                end 
+
+                                default: r_phase <= 3'd0;
+                            endcase
+                        end
+                        default: r_phase <= 3'd0;
+                    endcase
                 end
 
                 `S_CHECK_WIN_P: begin
-
+                    
                 end
 
                 `S_AI_DELAY: begin
-
+                    
                 end
 
                 `S_AI_TURN: begin
