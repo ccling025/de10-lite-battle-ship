@@ -399,7 +399,12 @@ module main_fsm #(
                 end
 
                 `S_GAME_OVER: begin
-
+                    if (i_confirm_pulse || i_func_pulse) begin
+                        o_game_state <= `S_IDLE;
+                        r_phase      <= 3'd0;
+                    end else begin
+                        o_game_state <= `S_GAME_OVER;
+                    end
                 end
 
                 default: o_game_state <= `S_IDLE;
