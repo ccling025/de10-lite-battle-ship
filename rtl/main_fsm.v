@@ -75,7 +75,7 @@ module main_fsm #(
 
     reg  [3:0] r_prev_x;
     reg  [3:0] r_prev_y;
-    reg  [3:0] r_prev_orient;
+    reg        r_prev_orient;
     reg  [2:0] r_prev_idx;
     
     reg  [2:0] r_ship_len;
@@ -112,6 +112,13 @@ module main_fsm #(
 
             // custom
             r_phase            <= 3'd0;
+            r_prev_x           <= 4'hF;
+            r_prev_y           <= 4'hF;
+            r_prev_orient      <= 1'b0;
+            r_prev_idx         <= 3'd0;
+            r_ship_len         <= 3'd0;
+            r_wr_cnt           <= 3'd0;
+            r_time_cnt         <= 25'd0;
 
         end else begin
             o_clear_all <= 1'b0;
@@ -137,6 +144,8 @@ module main_fsm #(
                                 r_phase      <= 3'd0;
                                 o_clear_all  <= 1'b0;
                                 r_prev_x     <= 4'hF; // 大於9 保證S_PLACE_PLAYER會馬上檢查
+                            end else begin
+                                r_phase <= 3'd1;
                             end
                         end
                         default: r_phase <= 3'd0;
@@ -169,6 +178,8 @@ module main_fsm #(
                                         3'd2, 3'd3: r_ship_len <= 3'd3;
                                         default: r_ship_len    <= 3'd2;
                                     endcase
+                                end else begin
+                                    r_phase <= 3'd0;
                                 end
                             end
                         end
@@ -177,6 +188,8 @@ module main_fsm #(
                             if (i_chk_done) begin
                                 o_place_valid <= i_chk_valid;
                                 r_phase       <= 3'd0;
+                            end else begin
+                                r_phase <= 3'd1;
                             end
                         end
                         
@@ -196,6 +209,8 @@ module main_fsm #(
                                     r_phase        <= 3'd0;
                                     o_cur_ship_idx <= o_cur_ship_idx + 3'd1;
                                 end 
+                            end else begin
+                                r_phase <= 3'd2;
                             end
                         end
                         
@@ -228,6 +243,8 @@ module main_fsm #(
                                     o_chk_orient    <= ^i_rand_val;
                                     o_chk_ship_idx  <= o_cur_ship_idx;
                                     r_phase         <= 3'd1;
+                                end else begin
+                                    r_phase <= 3'd0;
                                 end
                             end
                         end
@@ -236,6 +253,8 @@ module main_fsm #(
                             if (i_chk_done) begin
                                 o_place_valid <= i_chk_valid;
                                 r_phase       <= 3'd0;
+                            end else begin
+                                r_phase <= 3'd1;
                             end
                         end
                         
@@ -254,6 +273,8 @@ module main_fsm #(
                                     r_phase        <= 3'd0;
                                     o_cur_ship_idx <= o_cur_ship_idx + 3'd1;
                                 end 
+                            end else begin
+                                r_phase <= 3'd2;
                             end
                         end
                         
@@ -275,7 +296,7 @@ module main_fsm #(
                                 r_phase <= 3'd0;
                             end
                         end
-                        3'd1: begin // 查詢敵方盤目
+                        3'd1: begin // 查詢AI盤目
                             case (i_rd_fsm_data)
                                 `CELL_EMPTY: begin
                                     o_wr_en        <= 1'b1;
@@ -305,7 +326,7 @@ module main_fsm #(
                     endcase
                 end
 
-                `S_CHECK_WIN_P: begin
+                `S_CHECK_WIN_P: begin // 判斷勝負
                     if (o_ai_hp == 5'd0) begin
                         o_winner     <= `WIN_PLAYER;
                         o_game_state <= `S_GAME_OVER;
@@ -318,8 +339,8 @@ module main_fsm #(
                 `S_AI_DELAY: begin
                     case (r_phase)
                         3'd0: begin // 等待 0.5 秒
-                            if (r_time_cnt == `AI_DELAY_CYCLES - 1) begin
-                                r_count <= 25'd0;
+                            if (r_time_cnt == AI_DELAY_CYCLES - 1) begin
+                                r_time_cnt <= 25'd0;
                                 r_phase <= 3'd1;
                             end else begin
                                 r_time_cnt <= r_time_cnt + 1'd1;
@@ -328,13 +349,13 @@ module main_fsm #(
 
                         3'd1: begin
                             o_game_state <= `S_AI_TURN;
-                            r_count      <= 25'd0;
+                            r_time_cnt      <= 25'd0;
                             r_phase      <= 3'd0;
                             o_ai_req     <= 1'b1;
                         end
                         
                         default: begin
-                            r_count <= 25'd0;
+                            r_time_cnt <= 25'd0;
                             r_phase <= 3'd0;
                         end
                     endcase
@@ -342,20 +363,20 @@ module main_fsm #(
 
                 `S_AI_TURN: begin
                     case (r_phase)
-                        3'd0: begin
+                        3'd0: begin // 取得合法開火座標
                             if (i_ai_valid) begin
                                 o_rd_fsm_board_sel <= `BOARD_PLAYER;
-                                o_rd_fsm_x         <= i_cursor_x;
-                                o_rd_fsm_y         <= i_cursor_y;
-                                r_prev_x           <= i_cursor_x;
-                                r_prev_y           <= i_cursor_y;
+                                o_rd_fsm_x         <= i_ai_target_x;
+                                o_rd_fsm_y         <= i_ai_target_y;
+                                r_prev_x           <= i_ai_target_x;
+                                r_prev_y           <= i_ai_target_y;
                                 r_phase            <= 3'd1;
                             end else begin
                                 r_phase <= 3'd0;
                             end
                         end
 
-                        3'd1: begin
+                        3'd1: begin // 查詢玩家盤目
                             case (i_rd_fsm_data)
                                 `CELL_EMPTY: begin
                                     o_wr_en        <= 1'b1;
@@ -372,7 +393,7 @@ module main_fsm #(
                                     o_wr_x         <= r_prev_x;
                                     o_wr_y         <= r_prev_y;
                                     o_wr_data      <= `CELL_HIT;
-                                    o_ai_hp        <= o_player_hp - 5'd1;
+                                    o_player_hp    <= o_player_hp - 5'd1;
                                     r_phase        <= 3'd2;
                                 end 
 
@@ -383,7 +404,7 @@ module main_fsm #(
                             endcase
                         end
 
-                        3'd2: begin
+                        3'd2: begin // 判斷勝負
                             if (o_player_hp == 5'd0) begin
                                 o_winner     <= `WIN_AI;
                                 o_game_state <= `S_GAME_OVER;
@@ -398,7 +419,7 @@ module main_fsm #(
                     endcase
                 end
 
-                `S_GAME_OVER: begin
+                `S_GAME_OVER: begin // 等待按鈕被點
                     if (i_confirm_pulse || i_func_pulse) begin
                         o_game_state <= `S_IDLE;
                         r_phase      <= 3'd0;
