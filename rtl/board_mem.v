@@ -36,16 +36,32 @@ module board_mem (
 
     wire [6:0] w_wr_addr;
     wire [6:0] w_rd_fsm_addr;
+    wire [6:0] w_rd_chk_addr;
+    wire [6:0] w_rd_ai_addr;
+    wire [6:0] w_rd_vga_addr;
+
     wire w_wr_valid;
     wire w_rd_fsm_valid;
+    wire w_rd_chk_valid;
+    wire w_rd_ai_valid;
+    wire w_rd_vga_valid;
 
     assign w_wr_addr = i_wr_y * `BOARD_SIZE + i_wr_x;
     assign w_rd_fsm_addr = i_rd_fsm_y * `BOARD_SIZE + i_rd_fsm_x;
+    assign w_rd_chk_addr = i_rd_chk_y * `BOARD_SIZE + i_rd_chk_x;
+    assign w_rd_ai_addr = i_rd_ai_y * `BOARD_SIZE + i_rd_ai_x;
+    assign w_rd_vga_addr = i_rd_vga_y * `BOARD_SIZE + i_rd_vga_x;
 
     assign w_wr_valid = (i_wr_x <= `MAX_COORD) &&
                         (i_wr_y <= `MAX_COORD);
     assign w_rd_fsm_valid = (i_rd_fsm_x <= `MAX_COORD) &&
                             (i_rd_fsm_y <= `MAX_COORD);
+    assign w_rd_chk_valid = (i_rd_chk_x <= `MAX_COORD) &&
+                            (i_rd_chk_y <= `MAX_COORD);
+    assign w_rd_ai_valid = (i_rd_ai_x <= `MAX_COORD) &&
+                           (i_rd_ai_y <= `MAX_COORD);
+    assign w_rd_vga_valid = (i_rd_vga_x <= `MAX_COORD) &&
+                            (i_rd_vga_y <= `MAX_COORD);
 
     always @(posedge i_clk) begin
         if (i_wr_en && w_wr_valid) begin
@@ -61,11 +77,23 @@ module board_mem (
     r_player_board[w_rd_fsm_addr] :
     r_ai_board[w_rd_fsm_addr];
 
+    assign w_rd_chk_data = 
+    (i_rd_chk_board_sel == `BOARD_PLAYER) ?
+    r_player_board[w_rd_chk_addr] : 
+    r_ai_board[w_rd_chk_addr];
+
+    assign w_rd_vga_data = 
+    (i_rd_vga_board_sel == `BOARD_PLAYER) ?
+    r_player_board[w_rd_vga_addr] : 
+    r_ai_board[w_rd_vga_addr];
+
     assign o_rd_fsm_data =
     w_rd_fsm_valid ? w_rd_fsm_data : `CELL_EMPTY;
-
-    assign o_rd_chk_data = `CELL_EMPTY;
-    assign o_rd_ai_data  = `CELL_EMPTY;
-    assign o_rd_vga_data = `CELL_EMPTY;
+    assign o_rd_chk_data = 
+    w_rd_chk_valid ? w_rd_chk_data : `CELL_EMPTY;
+    assign o_rd_ai_data = 
+    w_rd_ai_valid ? r_player_board[w_rd_ai_addr] : `CELL_EMPTY;
+    assign o_rd_vga_data = 
+    w_rd_vga_valid ? w_rd_vga_data : `CELL_EMPTY;
 
 endmodule
