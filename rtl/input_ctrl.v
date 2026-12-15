@@ -136,8 +136,9 @@ module input_ctrl #(
 
     end
 
+    
     // Temporary stub for clean compilation
-    always @(posedge i_clk) begin
+    /*always @(posedge i_clk) begin
         o_rst_n         <= ~i_sw[9];
         o_cursor_x      <= (i_sw[3:0] > `MAX_COORD) ? `MAX_COORD : i_sw[3:0];
         o_cursor_y      <= (i_sw[7:4] > `MAX_COORD) ? `MAX_COORD : i_sw[7:4];
@@ -145,6 +146,6 @@ module input_ctrl #(
         o_confirm_pulse <= 1'b0;
         o_func_pulse    <= 1'b0;
     end
-
+    */
 
 endmodule
