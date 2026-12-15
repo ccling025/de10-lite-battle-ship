@@ -63,8 +63,20 @@ module board_mem (
     assign w_rd_vga_valid = (i_rd_vga_x <= `MAX_COORD) &&
                             (i_rd_vga_y <= `MAX_COORD);
 
+    integer idx;
+
     always @(posedge i_clk) begin
-        if (i_wr_en && w_wr_valid) begin
+        if (!i_rst_n) begin
+            for (idx = 0; idx < 100; idx = idx + 1) begin
+                r_player_board[idx] <= `CELL_EMPTY;
+                r_ai_board[idx] <= `CELL_EMPTY;
+            end
+        end else if (i_clear_all) begin
+            for (idx = 0; idx < 100; idx = idx + 1) begin
+                r_player_board[idx] <= `CELL_EMPTY;
+                r_ai_board[idx] <= `CELL_EMPTY;
+            end
+        end else if (i_wr_en && w_wr_valid) begin
             if (i_wr_board_sel == `BOARD_PLAYER)
                 r_player_board[w_wr_addr] <= i_wr_data;
             else
