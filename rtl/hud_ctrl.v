@@ -1,3 +1,21 @@
+// ============================================================
+// Module : hud_ctrl
+// Owner  : 陳軒偉 (組員 7)
+// Function:
+//   HEX5 : cursor X
+//   HEX4 : cursor Y
+//   HEX3 : player HP tens digit
+//   HEX2 : player HP ones digit
+//   HEX1 : AI HP tens digit
+//   HEX0 : AI HP ones digit
+//
+//   LEDR[2:0] : game state
+//   LEDR[9:8] : winner
+//   LEDR[7:3] : reserved (0)
+//
+// ============================================================
+`include "battleship_defs.vh"
+
 module hud_ctrl(i_clk, i_rst_n, i_game_state, i_winner,
                 i_cursor_x, i_cursor_y, i_player_hp, i_ai_hp,
                 o_hex5, o_hex4, o_hex3, o_hex2, o_hex1, o_hex0, o_ledr);
