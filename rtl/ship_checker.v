@@ -138,6 +138,8 @@ module ship_checker (
 
                         if (
                             (r_ship_len_dec == 3'd0) ||
+                                (i_chk_x > 4'd9) ||
+                                (i_chk_y > 4'd9) ||
 
                             ((i_chk_orient == `ORIENT_H) &&
                              ({1'b0, i_chk_x} +
