@@ -163,13 +163,13 @@ module tb_main_fsm;
                 r_mchk_wait <= r_mchk_wait - 2'd1;
             end else begin
                 case (r_mchk_idx) 
-                    3'd0: r_ship_len       <= 3'd5;
-                    3'd1: r_ship_len       <= 3'd4;
-                    3'd2, 3'd3: r_ship_len <= 3'd3;
-                    default: r_ship_len    <= 3'd2;
+                    3'd0: r_ship_len       = 3'd5;
+                    3'd1: r_ship_len       = 3'd4;
+                    3'd2, 3'd3: r_ship_len = 3'd3;
+                    default: r_ship_len    = 3'd2;
                 endcase
                 r_chk_ok = 1'b1;
-                for (int_chk_k = 0; int_chk_k < chk_len; int_chk_k = int_chk_k + 1) begin
+                for (int_chk_k = 0; int_chk_k < r_ship_len; int_chk_k = int_chk_k + 1) begin
                     case (r_mchk_orient)
                         `ORIENT_H: begin
                             if (r_mchk_x + int_chk_k > 9 || r_mchk_y > 9)
