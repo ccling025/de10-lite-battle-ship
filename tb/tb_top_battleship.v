@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-`include "battleship_defs.vh"
+`include "../rtl/battleship_defs.vh"
 
 module tb_top_battleship;
 

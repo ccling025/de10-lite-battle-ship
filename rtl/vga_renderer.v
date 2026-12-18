@@ -1,4 +1,3 @@
-<<<<<<< Updated upstream
 // ============================================================================
 // Module      : vga_renderer
 // Owner       : Member 6
@@ -314,6 +313,3 @@ module vga_renderer (
     end
 
 endmodule
-=======
-h
->>>>>>> Stashed changes
