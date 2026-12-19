@@ -29,13 +29,21 @@ module input_ctrl #(
     // 4. Counter-based debounce (DEBOUNCE_CYCLES) + falling-edge detector for KEY[1:0]
 
     //1.
-    reg r_sw9_sync1;
-    reg r_sw9_sync2;
+    reg [3:0] r_por_cnt = 4'd0;
+    wire w_por_done = &r_por_cnt;
+    reg r_sw9_sync1 = 1'b1;
+    reg r_sw9_sync2 = 1'b1;
 
     always @(posedge i_clk)begin
-        r_sw9_sync1 <= i_sw[9];
+        if (!w_por_done)
+            r_por_cnt <= r_por_cnt + 1'b1;
+    end
+
+    always @(posedge i_clk) begin
+        r_sw9_sync1 <= i_sw[9] | ~w_por_done;  
         r_sw9_sync2 <= r_sw9_sync1;
     end
+
 
     always @(*)begin
         o_rst_n = ~r_sw9_sync2; 
@@ -76,25 +84,26 @@ module input_ctrl #(
     //4.
     //debounce
     reg [1:0] r_key_debounced_n;
-    reg [31:0] r_key0_debounce_count;
-    reg [31:0] r_key1_debounce_count;
+    localparam CNT_W = $clog2(DEBOUNCE_CYCLES + 1);
+    reg [CNT_W-1:0] r_key0_debounce_count;
+    reg [CNT_W-1:0] r_key1_debounce_count;
 
     always @(posedge i_clk)begin
         if(!o_rst_n)begin
             r_key_debounced_n <= 2'b11;
-            r_key0_debounce_count <= 32'd0;
-            r_key1_debounce_count <= 32'd0;
+            r_key0_debounce_count <= {CNT_W{1'b0}};
+            r_key1_debounce_count <= {CNT_W{1'b0}};
         end
 
         else begin
             //key[0]
             if(r_key_sync2[0] == r_key_debounced_n[0]) begin
-                r_key0_debounce_count <= 32'd0;
+                r_key0_debounce_count <= {CNT_W{1'b0}};
             end
 
             else if(r_key0_debounce_count >= DEBOUNCE_CYCLES - 1)begin
                 r_key_debounced_n[0] <= r_key_sync2[0];
-                r_key0_debounce_count <= 32'd0;
+                r_key0_debounce_count <= {CNT_W{1'b0}};
             end
 
             else begin
@@ -103,12 +112,12 @@ module input_ctrl #(
 
             //key[1]
             if(r_key_sync2[1] == r_key_debounced_n[1]) begin
-                r_key1_debounce_count <= 32'd0;
+                r_key1_debounce_count <= {CNT_W{1'b0}};
             end
 
             else if(r_key1_debounce_count >= DEBOUNCE_CYCLES - 1)begin
                 r_key_debounced_n[1] <= r_key_sync2[1];
-                r_key1_debounce_count <= 32'd0;
+                r_key1_debounce_count <= {CNT_W{1'b0}};
             end
 
             else begin
