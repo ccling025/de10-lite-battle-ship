@@ -1,4 +1,3 @@
-<<<<<<< Updated upstream
 // ============================================================================
 // Module      : vga_renderer
 // Owner       : Member 6
@@ -64,15 +63,17 @@ module vga_renderer (
     // Layout constants (pixels). Cell = 28 px, board = 10 cells = 280 px.
     // Division by CELL is avoided: cell index is found by comparison.
     // ------------------------------------------------------------------------
-    localparam integer CELL     = 28;
-    localparam integer BOARD    = 280;
-    localparam integer L_X0     = 20;        // player board x origin
-    localparam integer R_X0     = 340;       // AI board x origin
-    localparam integer BOARD_Y0 = 100;       // both boards y origin
-    localparam integer BANNER_H = 60;        // status bar height
-    localparam integer BORDER   = 2;         // cursor frame thickness (px)
-    localparam integer MARK_LO  = 11;        // MISS marker: 5x5 centred square
-    localparam integer MARK_HI  = 16;        //   covers [11, 16) in x and y
+    // Pixel-coordinate constants are sized to the 10-bit counters so that all
+    // arithmetic on them stays 10 bits wide (no implicit width changes).
+    localparam [9:0] CELL     = 10'd28;
+    localparam [9:0] BOARD    = 10'd280;
+    localparam [9:0] L_X0     = 10'd20;      // player board x origin
+    localparam [9:0] R_X0     = 10'd340;     // AI board x origin
+    localparam [9:0] BOARD_Y0 = 10'd100;     // both boards y origin
+    localparam [9:0] BANNER_H = 10'd60;      // status bar height
+    localparam [9:0] BORDER   = 10'd2;       // cursor frame thickness (px)
+    localparam [9:0] MARK_LO  = 10'd11;      // MISS marker: 5x5 centred square
+    localparam [9:0] MARK_HI  = 10'd16;      //   covers [11, 16) in x and y
 
     // ------------------------------------------------------------------------
     // Palette (RGB444)
@@ -103,7 +104,7 @@ module vga_renderer (
             f_cell_idx = 4'd0;
             for (k = 1; k < 10; k = k + 1)
                 if (off >= k * CELL)
-                    f_cell_idx = k;
+                    f_cell_idx = k[3:0];         // k <= 9, so the slice is exact
         end
     endfunction
 
@@ -167,8 +168,8 @@ module vga_renderer (
     wire [3:0] w_cy     = f_cell_idx(w_by);
     wire [9:0] w_base_x = w_cx * CELL;
     wire [9:0] w_base_y = w_cy * CELL;
-    wire [4:0] w_px     = w_bx - w_base_x;   // 0..27
-    wire [4:0] w_py     = w_by - w_base_y;   // 0..27
+    wire [9:0] w_px     = w_bx - w_base_x;   // in-cell offset, 0..27
+    wire [9:0] w_py     = w_by - w_base_y;   // in-cell offset, 0..27
 
     // Placement preview (player board, S_PLACE_PLAYER only, live cursor)
     wire [4:0] w_len    = f_ship_len(i_cur_ship_idx);
@@ -192,7 +193,11 @@ module vga_renderer (
     wire       w_cursor_edge  = (w_px < BORDER) || (w_px >= CELL - BORDER) ||
                                 (w_py < BORDER) || (w_py >= CELL - BORDER);
 
-    wire       w_grid   = (w_px == 5'd0) || (w_py == 5'd0);
+    // Grid lines: top/left edge of every cell, plus the board's last pixel
+    // column and row (w_bx / w_by == 279) so the outer frame is closed on the
+    // right and bottom as well. Only used inside a board (see stage 2).
+    wire       w_grid   = (w_px == 10'd0) || (w_py == 10'd0) ||
+                          (w_bx == BOARD - 10'd1) || (w_by == BOARD - 10'd1);
     wire       w_center = (w_px >= MARK_LO) && (w_px < MARK_HI) &&
                           (w_py >= MARK_LO) && (w_py < MARK_HI);
 
@@ -314,6 +319,3 @@ module vga_renderer (
     end
 
 endmodule
-=======
-h
->>>>>>> Stashed changes
