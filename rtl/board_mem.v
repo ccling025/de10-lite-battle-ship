@@ -66,12 +66,7 @@ module board_mem (
     integer idx;
 
     always @(posedge i_clk) begin
-        if (!i_rst_n) begin
-            for (idx = 0; idx < 100; idx = idx + 1) begin
-                r_player_board[idx] <= `CELL_EMPTY;
-                r_ai_board[idx] <= `CELL_EMPTY;
-            end
-        end else if (i_clear_all) begin
+        if (!i_rst_n || i_clear_all) begin
             for (idx = 0; idx < 100; idx = idx + 1) begin
                 r_player_board[idx] <= `CELL_EMPTY;
                 r_ai_board[idx] <= `CELL_EMPTY;
@@ -84,28 +79,26 @@ module board_mem (
         end
     end
 
-    assign w_rd_fsm_data = 
+    assign o_rd_fsm_data =
+    !w_rd_fsm_valid ? `CELL_EMPTY :
     (i_rd_fsm_board_sel == `BOARD_PLAYER) ?
     r_player_board[w_rd_fsm_addr] :
     r_ai_board[w_rd_fsm_addr];
 
-    assign w_rd_chk_data = 
+    assign o_rd_chk_data =
+    !w_rd_chk_valid ? `CELL_EMPTY :
     (i_rd_chk_board_sel == `BOARD_PLAYER) ?
-    r_player_board[w_rd_chk_addr] : 
+    r_player_board[w_rd_chk_addr] :
     r_ai_board[w_rd_chk_addr];
 
-    assign w_rd_vga_data = 
-    (i_rd_vga_board_sel == `BOARD_PLAYER) ?
-    r_player_board[w_rd_vga_addr] : 
-    r_ai_board[w_rd_vga_addr];
+    assign o_rd_ai_data =
+    !w_rd_ai_valid ? `CELL_EMPTY :
+    r_player_board[w_rd_ai_addr];
 
-    assign o_rd_fsm_data =
-    w_rd_fsm_valid ? w_rd_fsm_data : `CELL_EMPTY;
-    assign o_rd_chk_data = 
-    w_rd_chk_valid ? w_rd_chk_data : `CELL_EMPTY;
-    assign o_rd_ai_data = 
-    w_rd_ai_valid ? r_player_board[w_rd_ai_addr] : `CELL_EMPTY;
-    assign o_rd_vga_data = 
-    w_rd_vga_valid ? w_rd_vga_data : `CELL_EMPTY;
+    assign o_rd_vga_data =
+    !w_rd_vga_valid ? `CELL_EMPTY :
+    (i_rd_vga_board_sel == `BOARD_PLAYER) ?
+    r_player_board[w_rd_vga_addr] :
+    r_ai_board[w_rd_vga_addr];
 
 endmodule
