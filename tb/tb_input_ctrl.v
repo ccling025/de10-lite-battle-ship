@@ -115,7 +115,7 @@ module tb_input_ctrl;
 
         wait_clks(5);
         i_sw[9] = 1'b0;              // Release reset
-        wait_clks(5);
+        wait_clks(20);
 
         // TODO (Member 1): 補齊以下測資與自動檢查
         // [Case 1] SW[9] 同步重置：拉高 SW[9] 後 o_rst_n 應於 2~3 拍內變為 0

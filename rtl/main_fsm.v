@@ -83,6 +83,9 @@ module main_fsm #(
 
     reg [24:0] r_time_cnt;
 
+    wire [7:0] w_rand_val = i_rand_val - 8'd1; // 讓0x00有機會出現
+    reg        r_rand_orient;
+
     // Temporary stub for clean compilation
     always @(posedge i_clk) begin
         if (!i_rst_n) begin
@@ -119,12 +122,14 @@ module main_fsm #(
             r_ship_len         <= 3'd0;
             r_wr_cnt           <= 3'd0;
             r_time_cnt         <= 25'd0;
+            r_rand_orient      <= 1'b0;
 
         end else begin
-            o_clear_all <= 1'b0;
-            o_wr_en     <= 1'b0;
-            o_chk_start <= 1'b0;
-            o_ai_req    <= 1'b0;
+            r_rand_orient <= ~r_rand_orient;
+            o_clear_all   <= 1'b0;
+            o_wr_en       <= 1'b0;
+            o_chk_start   <= 1'b0;
+            o_ai_req      <= 1'b0;
             case (o_game_state)
                 `S_IDLE: begin
                     case (r_phase)
@@ -135,6 +140,7 @@ module main_fsm #(
                             o_cur_ship_idx <= 3'd0;
                             o_chk_orient   <= `ORIENT_H;
                             o_chk_ship_idx <= 3'd0;
+                            o_place_valid  <= 1'b0;
                             o_winner       <= `WIN_NONE;
                             r_phase        <= 3'd1;
                         end
@@ -156,6 +162,7 @@ module main_fsm #(
                     case (r_phase)
                         3'd0: begin // 等待輸入有變化
                             if ((i_cursor_x != r_prev_x) || (i_cursor_y != r_prev_y) || (i_orient != r_prev_orient) || (o_cur_ship_idx != r_prev_idx)) begin
+                                o_place_valid   <= 1'b0;
                                 o_chk_start     <= 1'b1;
                                 o_chk_board_sel <= `BOARD_PLAYER;
                                 r_prev_x        <= i_cursor_x;
@@ -232,15 +239,15 @@ module main_fsm #(
                                     default: r_ship_len    <= 3'd2;
                                 endcase
                             end else begin
-                                if (i_rand_val [3:0] < 4'd10 && i_rand_val[7:4] < 4'd10) begin // 讓 0~9 出現機率更平均
+                                if (w_rand_val [3:0] < 4'd10 && w_rand_val[7:4] < 4'd10) begin // 讓 0~9 出現機率更平均
                                     o_chk_start     <= 1'b1;
                                     o_chk_board_sel <= `BOARD_AI;
-                                    r_prev_x        <= i_rand_val[3:0];
-                                    r_prev_y        <= i_rand_val[7:4];
-                                    r_prev_orient   <= ^i_rand_val; // 對所有 i_rand_val 裡面的值做 xor
-                                    o_chk_x         <= i_rand_val[3:0];
-                                    o_chk_y         <= i_rand_val[7:4];
-                                    o_chk_orient    <= ^i_rand_val;
+                                    r_prev_x        <= w_rand_val[3:0];
+                                    r_prev_y        <= w_rand_val[7:4];
+                                    r_prev_orient   <= r_rand_orient;
+                                    o_chk_x         <= w_rand_val[3:0];
+                                    o_chk_y         <= w_rand_val[7:4];
+                                    o_chk_orient    <= r_rand_orient;
                                     o_chk_ship_idx  <= o_cur_ship_idx;
                                     r_phase         <= 3'd1;
                                 end else begin
@@ -337,28 +344,14 @@ module main_fsm #(
                 end
 
                 `S_AI_DELAY: begin
-                    case (r_phase)
-                        3'd0: begin // 等待 0.5 秒
-                            if (r_time_cnt == AI_DELAY_CYCLES - 1) begin
-                                r_time_cnt <= 25'd0;
-                                r_phase <= 3'd1;
-                            end else begin
-                                r_time_cnt <= r_time_cnt + 1'd1;
-                            end
-                        end
-
-                        3'd1: begin
-                            o_game_state <= `S_AI_TURN;
-                            r_time_cnt      <= 25'd0;
-                            r_phase      <= 3'd0;
-                            o_ai_req     <= 1'b1;
-                        end
-                        
-                        default: begin
-                            r_time_cnt <= 25'd0;
-                            r_phase <= 3'd0;
-                        end
-                    endcase
+                    if (AI_DELAY_CYCLES <= 1 || r_time_cnt == AI_DELAY_CYCLES - 1) begin
+                        o_game_state <= `S_AI_TURN;
+                        r_time_cnt   <= 25'd0;
+                        r_phase      <= 3'd0;
+                        o_ai_req     <= 1'b1;
+                    end else begin
+                        r_time_cnt <= r_time_cnt + 1'b1;
+                    end
                 end
 
                 `S_AI_TURN: begin
