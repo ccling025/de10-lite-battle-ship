@@ -30,8 +30,9 @@ module ai_engine (
     wire w_feedback = r_lfsr[7] ^ r_lfsr[5] ^ r_lfsr[4] ^ r_lfsr[3];
     assign o_rand_val = r_lfsr;
 
+
     always @(posedge i_clk) begin
-        if (!i_rst_n)
+        if (!i_rst_n || r_lfsr == 8'h00)
             r_lfsr <= 8'hA5;
         else begin
             r_lfsr[7] <= r_lfsr[6];
