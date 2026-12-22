@@ -44,6 +44,12 @@ reg [3:0] r_hex2_value;
 reg [3:0] r_hex1_value;
 reg [3:0] r_hex0_value;
 
+wire [4:0] w_player_hp_minus10;
+wire [4:0] w_ai_hp_minus10;
+
+assign w_player_hp_minus10 = i_player_hp - 5'd10;
+assign w_ai_hp_minus10 = i_ai_hp - 5'd10;
+
 always @(posedge i_clk) begin
     if (!i_rst_n) begin
         r_hex5_value <= 4'd15;
@@ -67,7 +73,7 @@ always @(posedge i_clk) begin
 
         if (i_player_hp >= 5'd10) begin
             r_hex3_value <= 4'd1;
-            r_hex2_value <= i_player_hp - 5'd10;
+            r_hex2_value <= w_player_hp_minus10[3:0];
         end
         else begin
             r_hex3_value <= 4'd0;
@@ -76,7 +82,7 @@ always @(posedge i_clk) begin
 
         if (i_ai_hp >= 5'd10) begin
             r_hex1_value <= 4'd1;
-            r_hex0_value <= i_ai_hp - 5'd10;
+            r_hex0_value <= w_ai_hp_minus10[3:0];
         end
         else begin
             r_hex1_value <= 4'd0;
