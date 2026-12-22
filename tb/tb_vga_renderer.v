@@ -399,6 +399,14 @@ module tb_vga_renderer;
         chk_px(494, 254, C_OCEAN,    "S1 AI ship hidden (5,5)");
         chk_px(410, 198, C_OCEAN,    "S1 AI board no preview (2,3)");
 
+        // Outer frame: last pixel column / row of each board is grid colour,
+        // and the gutter just outside the player board stays background.
+        chk_px(299, 150, C_GRID,     "S1 player board right edge (x=299)");
+        chk_px(150, 379, C_GRID,     "S1 player board bottom edge (y=379)");
+        chk_px(619, 150, C_GRID,     "S1 AI board right edge (x=619)");
+        chk_px(450, 379, C_GRID,     "S1 AI board bottom edge (y=379)");
+        chk_px(300, 150, C_BG,       "S1 gutter just outside player right edge");
+
         // -------------------------------------------------------------------
         // Scene 2 : S_PLACE_PLAYER, submarine (len 3) vertical at (8,8), illegal
         //           -> Case 5 (magenta preview, clipped at the board edge)
