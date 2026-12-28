@@ -21,20 +21,27 @@
 `define ORIENT_H        1'b0   // Horizontal (X increases)
 `define ORIENT_V        1'b1   // Vertical   (Y increases)
 
-// --- Main FSM States (3-bit) ---
-`define S_IDLE          3'd0
-`define S_PLACE_PLAYER  3'd1
-`define S_PLACE_AI      3'd2
-`define S_PLAYER_TURN   3'd3
-`define S_CHECK_WIN_P   3'd4
-`define S_AI_DELAY      3'd5
-`define S_AI_TURN       3'd6
-`define S_GAME_OVER     3'd7
+// --- Main FSM States (4-bit) ---
+`define S_IDLE          4'd0
+`define S_PLACE_PLAYER  4'd1
+`define S_PLACE_AI      4'd2
+`define S_PLAYER_TURN   4'd3
+`define S_CHECK_WIN_P   4'd4
+`define S_AI_DELAY      4'd5
+`define S_AI_TURN       4'd6
+`define S_GAME_OVER     4'd7
+`define S_SKILL_EXEC    4'd8   // [P1] Cross strike / radar scan
+`define S_CHECK_WIN_A   4'd9   // [P1] AI win check
 
 // --- Winner Codes (2-bit) ---
 `define WIN_NONE        2'b00
 `define WIN_PLAYER      2'b01
 `define WIN_AI          2'b10
+
+// --- [P1] Skill Aim Modes (2-bit) ---
+`define SKILL_NONE      2'b00
+`define SKILL_CROSS     2'b01
+`define SKILL_RADAR     2'b10
 
 // --- Default Timing Counts (50 MHz System Clock) ---
 `define DEF_DEBOUNCE_CYCLES  20'd500_000     // 10 ms
