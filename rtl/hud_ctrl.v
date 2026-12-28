@@ -18,16 +18,19 @@
 
 module hud_ctrl(i_clk, i_rst_n, i_game_state, i_winner,
                 i_cursor_x, i_cursor_y, i_player_hp, i_ai_hp,
-                o_hex5, o_hex4, o_hex3, o_hex2, o_hex1, o_hex0, o_ledr);
+                i_skill_charge,
+                o_hex5, o_hex4, o_hex3, o_hex2, o_hex1, o_hex0,
+                o_ledr, o_skill_led);
 
 input i_clk;
 input i_rst_n;
-input [2:0] i_game_state;
+input [3:0] i_game_state;
 input [1:0] i_winner;
 input [3:0] i_cursor_x;
 input [3:0] i_cursor_y;
 input [4:0] i_player_hp;
 input [4:0] i_ai_hp;
+input [2:0] i_skill_charge;
 
 output [6:0] o_hex5;
 output [6:0] o_hex4;
@@ -36,6 +39,7 @@ output [6:0] o_hex2;
 output [6:0] o_hex1;
 output [6:0] o_hex0;
 output reg [9:0] o_ledr;
+output [4:0] o_skill_led;
 
 reg [3:0] r_hex5_value;
 reg [3:0] r_hex4_value;
@@ -43,12 +47,25 @@ reg [3:0] r_hex3_value;
 reg [3:0] r_hex2_value;
 reg [3:0] r_hex1_value;
 reg [3:0] r_hex0_value;
+reg [4:0] r_skill_led;
 
 wire [4:0] w_player_hp_minus10;
 wire [4:0] w_ai_hp_minus10;
 
 assign w_player_hp_minus10 = i_player_hp - 5'd10;
 assign w_ai_hp_minus10 = i_ai_hp - 5'd10;
+assign o_skill_led = r_skill_led;
+
+always @(*) begin
+    case (i_skill_charge)
+        3'd0: r_skill_led = 5'b00000;
+        3'd1: r_skill_led = 5'b00001;
+        3'd2: r_skill_led = 5'b00011;
+        3'd3: r_skill_led = 5'b00111;
+        3'd4: r_skill_led = 5'b01111;
+        default: r_skill_led = 5'b00000;
+    endcase
+end
 
 always @(posedge i_clk) begin
     if (!i_rst_n) begin
@@ -89,7 +106,7 @@ always @(posedge i_clk) begin
             r_hex0_value <= i_ai_hp[3:0];
         end
 
-        o_ledr <= {i_winner, 5'b00000, i_game_state};
+        o_ledr <= {i_winner, r_skill_led, i_game_state[2:0]};
     end
 end
 
