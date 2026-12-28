@@ -31,14 +31,14 @@ module tb_vga_renderer;
     localparam [11:0] C_BANNER   = 12'b0010_0010_0110;
     localparam [11:0] C_WIN_P    = 12'b0000_1100_0010;
     localparam [11:0] C_WIN_A    = 12'b1100_0010_0000;
-    localparam [11:0] C_OCEAN    = 12'b0000_0100_1000;
-    localparam [11:0] C_SHIP     = 12'b1000_1001_1001;
-    localparam [11:0] C_HIT      = 12'b1110_0010_0010;
-    localparam [11:0] C_MISS_MK  = 12'b1111_1111_1111;
+    localparam [11:0] C_OCEAN    = 12'b0001_0011_0101;
+    localparam [11:0] C_SHIP     = 12'b1000_1000_1000;
+    localparam [11:0] C_HIT      = 12'b1111_0011_0000;
+    localparam [11:0] C_MISS_MK  = 12'b0111_1101_1111;
     localparam [11:0] C_GRID     = 12'b0000_0010_0100;
     localparam [11:0] C_CURSOR   = 12'b1111_1111_0000;
-    localparam [11:0] C_PREV_OK  = 12'b0010_1100_0100;
-    localparam [11:0] C_PREV_BAD = 12'b1100_0000_1100;
+    localparam [11:0] C_PREV_OK  = 12'b0011_1111_0011;
+    localparam [11:0] C_PREV_BAD = 12'b1111_0010_0010;
 
     // DUT Inputs
     reg        i_clk;
