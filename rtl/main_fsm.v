@@ -197,8 +197,7 @@ module main_fsm #(
                 end
 
                 `S_PLACE_PLAYER: begin
-                    if (i_func_pulse || r_auto_place) r_auto_place <= 1'b1;
-                    else r_auto_place <= 1'b0;
+                    if (i_func_pulse && !i_confirm_pulse) r_auto_place <= 1'b1; // 讓key0的優先度比key1高
                     case (r_phase)
                         3'd0: begin // 等待輸入有變化
                             if (r_auto_place == 1'b1) begin
