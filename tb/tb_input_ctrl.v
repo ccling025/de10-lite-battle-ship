@@ -38,6 +38,7 @@ module tb_input_ctrl;
     integer err_cnt;
     integer confirm_pulse_count;
     integer func_pulse_count;
+    integer k10;
 
     // DUT Instantiation
     input_ctrl #(
@@ -354,6 +355,52 @@ module tb_input_ctrl;
         end
         else begin
             $display("[PASS] Opposite Keys: no move (X=5 Y=5)");
+        end
+
+                //case 10
+        $display("\n[TEST] Case 10: SW Overrides D-pad");
+
+        check_coords(4'd0, 4'd0, 4'd0, 4'd0);   // SW all 0 -> (0,0)
+
+        // D-pad: Right x5, Down x5 -> (5,5)
+        for (k10 = 0; k10 < 5; k10 = k10 + 1) begin
+            i_dpad_n[RIGHT] = 1'b0; wait_clks(20);
+            i_dpad_n[RIGHT] = 1'b1; wait_clks(20);
+            i_dpad_n[DOWN]  = 1'b0; wait_clks(20);
+            i_dpad_n[DOWN]  = 1'b1; wait_clks(20);
+        end
+
+        if ((o_cursor_x !== 4'd5) || (o_cursor_y !== 4'd5)) begin
+            $display("[FAIL] D-pad to (5,5): X=%0d Y=%0d",
+                     o_cursor_x, o_cursor_y);
+            err_cnt = err_cnt + 1;
+        end
+        else begin
+            $display("[PASS] D-pad to (5,5)");
+        end
+
+        i_sw[1] = 1'b1;                         // flip SW1 -> SW = (2,0)
+        wait_clks(4);
+
+        if ((o_cursor_x !== 4'd2) || (o_cursor_y !== 4'd0)) begin
+            $display("[FAIL] Flip SW1: X=%0d Y=%0d (expect X=2 Y=0)",
+                     o_cursor_x, o_cursor_y);
+            err_cnt = err_cnt + 1;
+        end
+        else begin
+            $display("[PASS] Flip SW1: jump to SW (X=2 Y=0)");
+        end
+
+        i_sw[4] = 1'b1;                         // flip SW4 -> SW = (2,1)
+        wait_clks(4);
+
+        if ((o_cursor_x !== 4'd2) || (o_cursor_y !== 4'd1)) begin
+            $display("[FAIL] Flip SW4: X=%0d Y=%0d (expect X=2 Y=1)",
+                     o_cursor_x, o_cursor_y);
+            err_cnt = err_cnt + 1;
+        end
+        else begin
+            $display("[PASS] Flip SW4: jump to SW (X=2 Y=1)");
         end
 
         wait_clks(10);

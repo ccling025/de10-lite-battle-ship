@@ -129,21 +129,24 @@ module input_ctrl #(
             r_sw_prev <= r_sw_sync2[7:0];
             o_orient  <= r_sw_sync2[8];
 
-            // X
-            if (r_sw_sync2[3:0] != r_sw_prev[3:0])
+            if (r_sw_sync2[7:0] != r_sw_prev) begin
+                // any SW[7:0] changed: SW wins, load BOTH X and Y
                 o_cursor_x <= w_sw_x;
-            else if (w_left_pulse && !w_right_pulse && (o_cursor_x != 4'd0))
-                o_cursor_x <= o_cursor_x - 1'b1;
-            else if (w_right_pulse && !w_left_pulse && (o_cursor_x < `MAX_COORD))
-                o_cursor_x <= o_cursor_x + 1'b1;
-
-            // Y (Up = -1, Down = +1)
-            if (r_sw_sync2[7:4] != r_sw_prev[7:4])
                 o_cursor_y <= w_sw_y;
-            else if (w_up_pulse && !w_down_pulse && (o_cursor_y != 4'd0))
-                o_cursor_y <= o_cursor_y - 1'b1;
-            else if (w_down_pulse && !w_up_pulse && (o_cursor_y < `MAX_COORD))
-                o_cursor_y <= o_cursor_y + 1'b1;
+            end
+            else begin
+                // X (Left + Right together: no move)
+                if (w_left_pulse && !w_right_pulse && (o_cursor_x != 4'd0))
+                    o_cursor_x <= o_cursor_x - 1'b1;
+                else if (w_right_pulse && !w_left_pulse && (o_cursor_x < `MAX_COORD))
+                    o_cursor_x <= o_cursor_x + 1'b1;
+
+                // Y (Up = -1, Down = +1; Up + Down together: no move)
+                if (w_up_pulse && !w_down_pulse && (o_cursor_y != 4'd0))
+                    o_cursor_y <= o_cursor_y - 1'b1;
+                else if (w_down_pulse && !w_up_pulse && (o_cursor_y < `MAX_COORD))
+                    o_cursor_y <= o_cursor_y + 1'b1;
+            end
         end
     end
 
