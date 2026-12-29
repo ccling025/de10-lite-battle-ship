@@ -25,13 +25,14 @@ module vga_renderer (
     input  wire       i_pixel_tick,        // 25 MHz clock enable pulse
 
     // Game State & Cursor Info
-    input  wire [2:0] i_game_state,
+    input  wire [3:0] i_game_state,        // 4-bit FSM state (P1: 10 states)
     input  wire [1:0] i_winner,
     input  wire [3:0] i_cursor_x,
     input  wire [3:0] i_cursor_y,
     input  wire       i_orient,
     input  wire [2:0] i_cur_ship_idx,
     input  wire       i_place_valid,
+    input  wire [1:0] i_skill_type,        // 00: none, 01: cross 5 cells, 10: radar 3x3
 
     // Board Query (to/from board_mem Read Port 4)
     input  wire [1:0] i_rd_vga_data,
@@ -85,12 +86,14 @@ module vga_renderer (
     localparam [11:0] C_WIN_A    = 12'b1100_0010_0000;  // status bar, AI won
     localparam [11:0] C_OCEAN    = 12'b0001_0011_0101;  // sea: deep blue 12'h135 (also masked enemy hull)
     localparam [11:0] C_SHIP     = 12'b1000_1000_1000;  // own hull: armour grey 12'h888
-    localparam [11:0] C_HIT      = 12'b1111_0011_0000;  // hit: bright red 12'hF30
+    localparam [11:0] C_HIT      = 12'b1111_0011_0000;  // hit: bright red 12'hF30 (blink on)
+    localparam [11:0] C_HIT_DIM  = 12'b1000_0000_0000;  // hit: dark red 12'h800 (blink off)
     localparam [11:0] C_MISS_MK  = 12'b0111_1101_1111;  // miss splash: light cyan 12'h7DF
     localparam [11:0] C_GRID     = 12'b0000_0010_0100;  // cell grid line
     localparam [11:0] C_CURSOR   = 12'b1111_1111_0000;  // cursor frame
     localparam [11:0] C_PREV_OK  = 12'b0011_1111_0011;  // legal placement preview: green 12'h3F3
     localparam [11:0] C_PREV_BAD = 12'b1111_0010_0010;  // illegal placement preview: red 12'hF22
+    localparam [11:0] C_SKILL    = 12'b1111_1010_0000;  // skill overlay tint: orange 12'hFA0
 
     // ------------------------------------------------------------------------
     // Functions
@@ -123,11 +126,36 @@ module vga_renderer (
         end
     endfunction
 
+    // Per-channel average of two RGB444 colours (used for the skill overlay)
+    function [11:0] f_blend;
+        input [11:0] a;
+        input [11:0] b;
+        reg   [4:0]  sr, sg, sb;
+        begin
+            sr = {1'b0, a[11:8]} + {1'b0, b[11:8]};
+            sg = {1'b0, a[7:4]}  + {1'b0, b[7:4]};
+            sb = {1'b0, a[3:0]}  + {1'b0, b[3:0]};
+            f_blend = {sr[4:1], sg[4:1], sb[4:1]};
+        end
+    endfunction
+
     // ------------------------------------------------------------------------
     // Stage 0 : pixel counters (advance on i_pixel_tick)
     // ------------------------------------------------------------------------
     reg [9:0] r_h_cnt;
     reg [9:0] r_v_cnt;
+
+    // Frame counter (advances once per completed frame) drives the hit blink
+    reg [4:0] r_flash_cnt;
+    wire      w_frame_end = i_pixel_tick && (r_h_cnt == H_TOTAL - 1) &&
+                            (r_v_cnt == V_TOTAL - 1);
+
+    always @(posedge i_clk) begin
+        if (!i_rst_n)
+            r_flash_cnt <= 5'd0;
+        else if (w_frame_end)
+            r_flash_cnt <= r_flash_cnt + 5'd1;
+    end
 
     always @(posedge i_clk) begin
         if (!i_rst_n) begin
@@ -184,6 +212,18 @@ module vga_renderer (
     wire       w_prev_cell = (i_game_state == `S_PLACE_PLAYER) && w_in_left &&
                              (w_prev_h || w_prev_v);
 
+    // Enemy-board skill preview (battle only, skill selected). Each board cell
+    // is compared with the live cursor; cells outside the board are never drawn
+    // because w_in_right is false there, so the overlay is clipped at the edge.
+    wire       w_adj_x = (w_pcx + 5'd1 >= w_cur_x) && (w_cur_x + 5'd1 >= w_pcx);  // |dx| <= 1
+    wire       w_adj_y = (w_pcy + 5'd1 >= w_cur_y) && (w_cur_y + 5'd1 >= w_pcy);  // |dy| <= 1
+    wire       w_skill_cross = (w_adj_x && (w_pcy == w_cur_y)) ||
+                               (w_adj_y && (w_pcx == w_cur_x));
+    wire       w_skill_radar = w_adj_x && w_adj_y;
+    wire       w_skill_cell  = (i_game_state == `S_PLAYER_TURN) && w_in_right &&
+                               ((i_skill_type == 2'b01) && w_skill_cross ||
+                                (i_skill_type == 2'b10) && w_skill_radar);
+
     // Cursor: on player board in idle and placement, on AI board while firing
     wire       w_cur_on_left  = w_in_left  && ((i_game_state == `S_IDLE) ||
                                               (i_game_state == `S_PLACE_PLAYER));
@@ -222,6 +262,7 @@ module vga_renderer (
     reg        r_s1_cur_edge;
     reg        r_s1_grid;
     reg        r_s1_center;
+    reg        r_s1_skill;        // enemy-board cell inside the skill pattern
 
     always @(posedge i_clk) begin
         if (!i_rst_n) begin
@@ -242,6 +283,7 @@ module vga_renderer (
             r_s1_cur_edge      <= 1'b0;
             r_s1_grid          <= 1'b0;
             r_s1_center        <= 1'b0;
+            r_s1_skill         <= 1'b0;
         end else begin
             // Board read address for port 4 (0-cycle data comes back next clock)
             o_rd_vga_board_sel <= w_in_right ? `BOARD_AI : `BOARD_PLAYER;
@@ -262,6 +304,7 @@ module vga_renderer (
             r_s1_cur_edge      <= w_cursor_edge;
             r_s1_grid          <= w_grid;
             r_s1_center        <= w_center;
+            r_s1_skill         <= w_skill_cell;
         end
     end
 
@@ -270,12 +313,23 @@ module vga_renderer (
     // ------------------------------------------------------------------------
     reg [11:0] r_col;
     reg [1:0]  r_cell;
+    reg [11:0] r_cellcol;
+    wire       w_hit_on  = r_flash_cnt[3];                 // blink: 8 frames on, 8 off
+    wire [11:0] w_hit_col = w_hit_on ? C_HIT : C_HIT_DIM;
 
     always @(*) begin
-        // Enemy hull is disguised as water during battle
+        // Enemy hull is disguised as water during battle. The skill overlay
+        // blends with r_cell (already masked), never with i_rd_vga_data.
         r_cell = i_rd_vga_data;
         if (r_s1_mask_ai && (i_rd_vga_data == `CELL_SHIP))
             r_cell = `CELL_EMPTY;
+
+        case (r_cell)
+            `CELL_SHIP: r_cellcol = C_SHIP;
+            `CELL_HIT:  r_cellcol = w_hit_col;
+            `CELL_MISS: r_cellcol = r_s1_center ? C_MISS_MK : C_OCEAN;
+            default:    r_cellcol = C_OCEAN;
+        endcase
 
         if (!r_s1_active)
             r_col = C_BLACK;                     // blanking: forced black
@@ -289,14 +343,10 @@ module vga_renderer (
             r_col = C_GRID;
         else if (r_s1_prev_cell)
             r_col = r_s1_prev_ok ? C_PREV_OK : C_PREV_BAD;
-        else begin
-            case (r_cell)
-                `CELL_SHIP: r_col = C_SHIP;
-                `CELL_HIT:  r_col = C_HIT;
-                `CELL_MISS: r_col = r_s1_center ? C_MISS_MK : C_OCEAN;
-                default:    r_col = C_OCEAN;
-            endcase
-        end
+        else if (r_s1_skill)
+            r_col = f_blend(r_cellcol, C_SKILL);
+        else
+            r_col = r_cellcol;
     end
 
     // ------------------------------------------------------------------------
