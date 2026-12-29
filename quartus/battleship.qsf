@@ -96,6 +96,12 @@ set_location_assignment PIN_P1 -to VGA_B[0]
 set_location_assignment PIN_T1 -to VGA_B[1]
 set_location_assignment PIN_P4 -to VGA_B[2]
 set_location_assignment PIN_N2 -to VGA_B[3]
+set_location_assignment PIN_W10 -to GPIO[1]
+set_location_assignment PIN_V9  -to GPIO[2]
+set_location_assignment PIN_W9  -to GPIO[3]
+set_location_assignment PIN_V8  -to GPIO[4]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to GPIO[*]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to GPIO[*]
 set_global_assignment -name EDA_SIMULATION_TOOL "ModelSim-Altera (Verilog)"
 set_global_assignment -name EDA_TIME_SCALE "1 ps" -section_id eda_simulation
 set_global_assignment -name EDA_OUTPUT_DATA_FORMAT "VERILOG HDL" -section_id eda_simulation
