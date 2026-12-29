@@ -2,8 +2,9 @@
 // File        : tb/tb_input_ctrl.v
 // DUT         : input_ctrl
 // Owner       : Member 1
-// Description : Unit testbench for input_ctrl (SW/KEY sync, SW[9] reset,
-//               0~9 coordinate clamping, debounce & 1-cycle pulse).
+// Description : Unit testbench for input_ctrl (SW/KEY/D-pad sync, SW[9] reset,
+//               0~9 coordinate clamping, orientation, D-pad cursor move,
+//               debounce & 1-cycle pulse).
 // ============================================================================
 `timescale 1ns / 1ps
 `include "battleship_defs.vh"
@@ -14,7 +15,7 @@ module tb_input_ctrl;
     localparam integer SIM_DEBOUNCE = 5;
     localparam integer CLK_PERIOD   = 20; // 50 MHz
 
-    // D-pad bit index (i_gpio_dpad)
+    // D-pad bit index (i_dpad_n = {Right, Left, Down, Up})
     localparam integer UP    = 0;
     localparam integer DOWN  = 1;
     localparam integer LEFT  = 2;
@@ -22,18 +23,17 @@ module tb_input_ctrl;
 
     // DUT Inputs
     reg        i_clk;
-    reg        i_rst_n;
+    reg  [9:0] i_sw;
     reg  [1:0] i_key_n;
-    reg  [7:0] i_sw_coord;
-    reg  [3:0] i_gpio_dpad;
-    reg        i_sw_ai_mode;
+    reg  [3:0] i_dpad_n;
 
     // DUT Outputs
+    wire       o_rst_n;
     wire [3:0] o_cursor_x;
     wire [3:0] o_cursor_y;
+    wire       o_orient;
     wire       o_confirm_pulse;
     wire       o_func_pulse;
-    wire       o_ai_mode;
 
     integer err_cnt;
     integer confirm_pulse_count;
@@ -44,16 +44,15 @@ module tb_input_ctrl;
         .DEBOUNCE_CYCLES (SIM_DEBOUNCE)
     ) u_dut (
         .i_clk           (i_clk),
-        .i_rst_n         (i_rst_n),
+        .i_sw            (i_sw),
         .i_key_n         (i_key_n),
-        .i_sw_coord      (i_sw_coord),
-        .i_gpio_dpad     (i_gpio_dpad),
-        .i_sw_ai_mode    (i_sw_ai_mode),
+        .i_dpad_n        (i_dpad_n),
+        .o_rst_n         (o_rst_n),
         .o_cursor_x      (o_cursor_x),
         .o_cursor_y      (o_cursor_y),
+        .o_orient        (o_orient),
         .o_confirm_pulse (o_confirm_pulse),
-        .o_func_pulse    (o_func_pulse),
-        .o_ai_mode       (o_ai_mode)
+        .o_func_pulse    (o_func_pulse)
     );
 
     // 50 MHz Clock
@@ -95,8 +94,8 @@ module tb_input_ctrl;
         input [3:0] y_expected;
 
         begin
-            i_sw_coord[3:0] = x_in;
-            i_sw_coord[7:4] = y_in;
+            i_sw[3:0] = x_in;
+            i_sw[7:4] = y_in;
 
             wait_clks(4);
 
@@ -123,10 +122,10 @@ module tb_input_ctrl;
         input [3:0]       y_expected;
 
         begin
-            i_gpio_dpad[btn] = 1'b0;   // press (Active-Low)
+            i_dpad_n[btn] = 1'b0;   // press (Active-Low)
             wait_clks(hold_clks);
 
-            i_gpio_dpad[btn] = 1'b1;   // release
+            i_dpad_n[btn] = 1'b1;   // release
             wait_clks(20);
 
             if ((o_cursor_x !== x_expected) ||
@@ -146,14 +145,16 @@ module tb_input_ctrl;
 
     // Test Stimulus
     initial begin
-        err_cnt      = 0;
-        i_rst_n      = 1'b0;           // Reset active
-        i_key_n      = 2'b11;          // Active-Low, unpressed
-        i_gpio_dpad  = 4'b1111;        // Active-Low, unpressed
-        i_sw_coord   = {4'd5, 4'd3};   // Y=5, X=3
-        i_sw_ai_mode = 1'b0;
+        err_cnt  = 0;
+        i_sw     = 10'b1_0_0101_0011;   // SW[9]=1 reset, Y=5, X=3
+        i_key_n  = 2'b11;               // Active-Low, unpressed
+        i_dpad_n = 4'b1111;             // Active-Low, unpressed
         confirm_pulse_count = 0;
         func_pulse_count = 0;
+
+        wait_clks(5);
+        i_sw[9] = 1'b0;                 // Release reset
+        wait_clks(20);                  // wait power-on reset
 
         // TODO (Member 1): 補齊以下測資與自動檢查
         // [Case 1] SW[9] 同步重置：拉高 SW[9] 後 o_rst_n 應於 2~3 拍內變為 0
@@ -163,23 +164,58 @@ module tb_input_ctrl;
         // [Case 5] 長按單週期脈衝：KEY[0] 與 KEY[1] 持續拉低 20 拍，確認各只產生剛好 1 拍 Pulse
 
         //case 1
-        $display("\n[TEST] Case 1: Reset");
+        $display("\n[TEST] Case 1: Reset Synchronizer");
 
-        wait_clks(5);
+        i_sw[9] = 1'b1;
+        wait_clks(2);
 
-        if ((o_cursor_x !== 4'd3) || (o_cursor_y !== 4'd5) ||
-            (o_confirm_pulse !== 1'b0) || (o_func_pulse !== 1'b0)) begin
-            $display("[FAIL] During Reset: X=%0d Y=%0d",
+        if (o_rst_n !== 1'b0) begin
+            wait_clks(1);
+
+            if (o_rst_n !== 1'b0) begin
+                $display("[FAIL] SW[9] Reset");
+                err_cnt = err_cnt + 1;
+            end
+            else begin
+                $display("[PASS] SW[9] Reset (3 cycles)");
+            end
+        end
+        else begin
+            $display("[PASS] SW[9] Reset (2 cycles)");
+        end
+
+        wait_clks(2);
+
+        if ((o_cursor_x !== 4'd0) || (o_cursor_y !== 4'd0)) begin
+            $display("[FAIL] Cursor during Reset: X=%0d Y=%0d",
                      o_cursor_x, o_cursor_y);
             err_cnt = err_cnt + 1;
         end
         else begin
-            $display("[PASS] During Reset: cursor loads SW (X=%0d Y=%0d), no pulse",
-                     o_cursor_x, o_cursor_y);
+            $display("[PASS] Cursor during Reset = (0,0)");
         end
 
-        i_rst_n = 1'b1;                // Release reset
-        wait_clks(5);
+        i_sw[9] = 1'b0;
+        wait_clks(4);
+
+        if (o_rst_n !== 1'b1) begin
+            $display("[FAIL] Reset Release");
+            err_cnt = err_cnt + 1;
+        end
+        else begin
+            $display("[PASS] Reset Release");
+        end
+
+        wait_clks(2);
+
+        if ((o_cursor_x !== 4'd3) || (o_cursor_y !== 4'd5)) begin
+            $display("[FAIL] Cursor after Reset: X=%0d Y=%0d",
+                     o_cursor_x, o_cursor_y);
+            err_cnt = err_cnt + 1;
+        end
+        else begin
+            $display("[PASS] Cursor after Reset loads SW (X=3 Y=5)");
+        end
 
         //case 2
         $display("\n[TEST] Case 2: Coordinate Clamp");
@@ -190,28 +226,28 @@ module tb_input_ctrl;
         check_coords(4'd15, 4'd10, 4'd9, 4'd9);
 
         //case 3
-        $display("\n[TEST] Case 3: AI Mode");
+        $display("\n[TEST] Case 3: Orientation");
 
-        i_sw_ai_mode = 1'b0;
+        i_sw[8] = 1'b0;
         wait_clks(4);
 
-        if (o_ai_mode !== 1'b0) begin
-            $display("[FAIL] AI Mode Random");
+        if (o_orient !== 1'b0) begin
+            $display("[FAIL] Orientation Horizontal");
             err_cnt = err_cnt + 1;
         end
         else begin
-            $display("[PASS] AI Mode Random");
+            $display("[PASS] Orientation Horizontal");
         end
 
-        i_sw_ai_mode = 1'b1;
+        i_sw[8] = 1'b1;
         wait_clks(4);
 
-        if (o_ai_mode !== 1'b1) begin
-            $display("[FAIL] AI Mode Hunt&Target");
+        if (o_orient !== 1'b1) begin
+            $display("[FAIL] Orientation Vertical");
             err_cnt = err_cnt + 1;
         end
         else begin
-            $display("[PASS] AI Mode Hunt&Target");
+            $display("[PASS] Orientation Vertical");
         end
 
         //case 4
@@ -298,6 +334,27 @@ module tb_input_ctrl;
         press_dpad(RIGHT, 60, 4'd3, 4'd2);      // long press -> only 1 step
         press_dpad(RIGHT, 2,  4'd3, 4'd2);      // short bounce -> no move
 
+        //case 9
+        $display("\n[TEST] Case 9: D-pad Opposite Keys Together");
+
+        check_coords(4'd5, 4'd5, 4'd5, 4'd5);
+
+        i_dpad_n[LEFT]  = 1'b0;
+        i_dpad_n[RIGHT] = 1'b0;
+        i_dpad_n[UP]    = 1'b0;
+        i_dpad_n[DOWN]  = 1'b0;
+        wait_clks(20);
+        i_dpad_n = 4'b1111;
+        wait_clks(20);
+
+        if ((o_cursor_x !== 4'd5) || (o_cursor_y !== 4'd5)) begin
+            $display("[FAIL] Opposite Keys: X=%0d Y=%0d",
+                     o_cursor_x, o_cursor_y);
+            err_cnt = err_cnt + 1;
+        end
+        else begin
+            $display("[PASS] Opposite Keys: no move (X=5 Y=5)");
+        end
 
         wait_clks(10);
         if (err_cnt == 0)
