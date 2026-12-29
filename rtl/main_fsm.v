@@ -237,8 +237,7 @@ module main_fsm #(
                         3'd1: begin // 等待 ship_checker 檢查
                             if (i_chk_done) begin
                                 o_place_valid <= i_chk_valid;
-                                if (r_auto_place) r_phase <= 3'd3;
-                                else r_phase <= 3'd0;
+                                r_phase <= 3'd0;
                             end else begin
                                 r_phase <= 3'd1;
                             end
@@ -289,10 +288,19 @@ module main_fsm #(
                                     o_chk_y         <= w_rand_val[7:4];
                                     o_chk_orient    <= r_rand_orient;
                                     o_chk_ship_idx  <= o_cur_ship_idx;
-                                    r_phase         <= 3'd1;
+                                    r_phase         <= 3'd4;
                                 end else begin
                                     r_phase <= 3'd3;
                                 end
+                            end
+                        end
+
+                        3'd4: begin // 把手動跟自動佈船的等待分開，避免在手動佈船等待時按下 func 被誤認為是自動佈船
+                            if (i_chk_done) begin
+                                o_place_valid <= i_chk_valid;
+                                r_phase <= 3'd3;
+                            end else begin
+                                r_phase <= 3'd4;
                             end
                         end
 
@@ -383,7 +391,7 @@ module main_fsm #(
                                     r_prev_y           <= i_cursor_y;
                                     r_phase            <= 3'd1;
                                 end
-                            end else if (i_func_pulse) begin
+                            end else if (i_func_pulse) begin // 切換攻擊模式
                                 o_radar_valid <= 1'b0;
                                 if (o_skill_stock == 2'd0) o_skill_type <= `SKILL_NONE;
                                 else if (o_skill_type == `SKILL_RADAR) o_skill_type <= `SKILL_NONE;
@@ -518,9 +526,9 @@ module main_fsm #(
                     end
                 end
 
-                `S_SKILL_EXEC: begin // 
+                `S_SKILL_EXEC: begin // 技能效果
                     case (r_phase)
-                        3'd0: begin // 
+                        3'd0: begin // 依據技能新增待攻擊/掃描的格子
                             if (o_skill_type == `SKILL_CROSS) begin
                                 r_skill_x[0]    <= r_prev_x;
                                 r_skill_y[0]    <= r_prev_y;
@@ -563,7 +571,7 @@ module main_fsm #(
                         end
 
                         3'd1: begin
-                            if (r_skill_x[r_skill_cnt] > 4'd9 || r_skill_y[r_skill_cnt] > 4'd9) begin
+                            if (r_skill_x[r_skill_cnt] > 4'd9 || r_skill_y[r_skill_cnt] > 4'd9) begin // 0-1=15, 9+1=10, 不合法格子皆大於9
                                 r_skill_cnt <= r_skill_cnt + 4'd1;
                                 if (r_skill_cnt == 4'd4) begin
                                     r_phase <= 3'd0;
@@ -633,7 +641,7 @@ module main_fsm #(
                             end
                         end
 
-                        3'd4: begin
+                        3'd4: begin // 掃描AI盤目
                             if (i_rd_fsm_data == `CELL_SHIP) begin
                                 o_radar_count <= o_radar_count + 4'd1;
                             end else begin
@@ -651,7 +659,7 @@ module main_fsm #(
                     endcase
                 end
 
-                `S_CHECK_WIN_A: begin // 
+                `S_CHECK_WIN_A: begin // 判斷AI有沒有贏
                     if (o_player_hp == 5'd0) begin
                         o_winner     <= `WIN_AI;
                         o_game_state <= `S_GAME_OVER;
