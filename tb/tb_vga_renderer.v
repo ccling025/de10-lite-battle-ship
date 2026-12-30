@@ -13,6 +13,9 @@
 //   [Case 4] Enemy masking : AI ship hidden in placement/battle, revealed in
 //                            S_GAME_OVER.
 //   [Case 5] Placement preview : legal = green tint, illegal = magenta tint.
+//   [Case 6] Skill overlay : cross (5 cells) and radar (3x3) on the enemy board,
+//                            clipped at the board edge, blended from r_cell so the
+//                            hidden enemy hull never shows; HIT cell blinks.
 //   Extras   : cursor frame (placement and firing), grid, HIT / MISS markers,
 //              status-bar winner colour, gutter colour.
 //
@@ -31,26 +34,29 @@ module tb_vga_renderer;
     localparam [11:0] C_BANNER   = 12'b0010_0010_0110;
     localparam [11:0] C_WIN_P    = 12'b0000_1100_0010;
     localparam [11:0] C_WIN_A    = 12'b1100_0010_0000;
-    localparam [11:0] C_OCEAN    = 12'b0000_0100_1000;
-    localparam [11:0] C_SHIP     = 12'b1000_1001_1001;
-    localparam [11:0] C_HIT      = 12'b1110_0010_0010;
-    localparam [11:0] C_MISS_MK  = 12'b1111_1111_1111;
+    localparam [11:0] C_OCEAN    = 12'b0001_0011_0101;
+    localparam [11:0] C_SHIP     = 12'b1000_1000_1000;
+    localparam [11:0] C_HIT      = 12'b1111_0011_0000;
+    localparam [11:0] C_HIT_DIM  = 12'b1000_0000_0000;
+    localparam [11:0] C_SKILL_W  = 12'b1000_0110_0010;  // water under skill overlay: avg(C_OCEAN, 12'hFA0)
+    localparam [11:0] C_MISS_MK  = 12'b0111_1101_1111;
     localparam [11:0] C_GRID     = 12'b0000_0010_0100;
     localparam [11:0] C_CURSOR   = 12'b1111_1111_0000;
-    localparam [11:0] C_PREV_OK  = 12'b0010_1100_0100;
-    localparam [11:0] C_PREV_BAD = 12'b1100_0000_1100;
+    localparam [11:0] C_PREV_OK  = 12'b0011_1111_0011;
+    localparam [11:0] C_PREV_BAD = 12'b1111_0010_0010;
 
     // DUT Inputs
     reg        i_clk;
     reg        i_rst_n;
     reg        i_pixel_tick;
-    reg  [2:0] i_game_state;
+    reg  [3:0] i_game_state;
     reg  [1:0] i_winner;
     reg  [3:0] i_cursor_x;
     reg  [3:0] i_cursor_y;
     reg        i_orient;
     reg  [2:0] i_cur_ship_idx;
     reg        i_place_valid;
+    reg  [1:0] i_skill_type;
     wire [1:0] i_rd_vga_data;
 
     // DUT Outputs
@@ -83,6 +89,7 @@ module tb_vga_renderer;
         .i_orient           (i_orient),
         .i_cur_ship_idx     (i_cur_ship_idx),
         .i_place_valid      (i_place_valid),
+        .i_skill_type       (i_skill_type),
         .i_rd_vga_data      (i_rd_vga_data),
         .o_rd_vga_board_sel (o_rd_vga_board_sel),
         .o_rd_vga_x         (o_rd_vga_x),
@@ -295,7 +302,7 @@ module tb_vga_renderer;
 
     // Apply a scene at a negedge so inputs are stable for the next posedge
     task set_scene;
-        input [2:0] st;
+        input [3:0] st;
         input [1:0] win;
         input [3:0] cx;
         input [3:0] cy;
@@ -304,6 +311,7 @@ module tb_vga_renderer;
         input       valid;
         begin
             @(negedge i_clk);
+            i_skill_type   = 2'b00;      // scenes start with no skill selected
             i_game_state   = st;
             i_winner       = win;
             i_cursor_x     = cx;
@@ -339,6 +347,20 @@ module tb_vga_renderer;
     endtask
 
     // ------------------------------------------------------------------------
+    // A HIT cell blinks between bright and dark red: accept either phase
+    task chk_hit;
+        input integer x;
+        input integer y;
+        input [8*40-1:0] lbl;
+        begin
+            if ((fb[y][x] !== C_HIT) && (fb[y][x] !== C_HIT_DIM)) begin
+                err_cnt = err_cnt + 1;
+                $display("[ERROR] %0s pixel(%0d,%0d): got %h, expected %h or %h",
+                         lbl, x, y, fb[y][x], C_HIT, C_HIT_DIM);
+            end
+        end
+    endtask
+
     // Test stimulus
     // Board pixel helpers: centre of cell (cx,cy) is at
     //   player: (34 + 28*cx, 114 + 28*cy)   AI: (354 + 28*cx, 114 + 28*cy)
@@ -355,6 +377,7 @@ module tb_vga_renderer;
         i_orient     = `ORIENT_H;
         i_cur_ship_idx = 3'd0;
         i_place_valid  = 1'b1;
+        i_skill_type   = 2'b00;
         clear_boards;
 
         repeat (5) @(posedge i_clk);
@@ -438,11 +461,29 @@ module tb_vga_renderer;
         chk_px(76, 184,  C_GRID,     "S3 no cursor on player board");
         chk_px(118, 198, C_OCEAN,    "S3 no preview during firing");
         chk_px(494, 254, C_OCEAN,    "S3 AI ship hidden (5,5)");
-        chk_px(382, 142, C_HIT,      "S3 AI HIT (1,1)");
+        chk_hit(382, 142,            "S3 AI HIT (1,1) blinks");
         chk_px(410, 170, C_MISS_MK,  "S3 AI MISS marker (2,2)");
         chk_px(398, 158, C_OCEAN,    "S3 AI MISS water (2,2) corner");
         chk_px(536, 128, C_CURSOR,   "S3 cursor frame on AI (7,1)");
         chk_px(550, 142, C_OCEAN,    "S3 cursor cell interior (7,1)");
+
+        // Blink: over 16 frames the HIT cell must show both red phases and
+        // nothing else (the period is 16 frames: 8 bright, 8 dark)
+        begin : blink_check
+            integer s, n_hi, n_dim, n_other;
+            n_hi = 0; n_dim = 0; n_other = 0;
+            for (s = 0; s < 16; s = s + 1) begin
+                wait_frames(1);
+                if (fb[142][382] == C_HIT)          n_hi    = n_hi + 1;
+                else if (fb[142][382] == C_HIT_DIM) n_dim   = n_dim + 1;
+                else                                n_other = n_other + 1;
+            end
+            if (n_hi == 0 || n_dim == 0 || n_other != 0) begin
+                err_cnt = err_cnt + 1;
+                $display("[ERROR] HIT blink: bright=%0d dim=%0d other=%0d over 16 frames",
+                         n_hi, n_dim, n_other);
+            end
+        end
 
         // -------------------------------------------------------------------
         // Scene 4 : S_GAME_OVER, winner = player -> AI hull revealed, green bar
@@ -452,7 +493,7 @@ module tb_vga_renderer;
 
         chk_px(5, 5,     C_WIN_P,    "S4 status bar (player won)");
         chk_px(494, 254, C_SHIP,     "S4 AI ship revealed (5,5)");
-        chk_px(382, 142, C_HIT,      "S4 AI HIT (1,1) still shown");
+        chk_hit(382, 142,            "S4 AI HIT (1,1) still shown");
         chk_px(536, 128, C_GRID,     "S4 no cursor at game over");
 
         // -------------------------------------------------------------------
@@ -463,6 +504,45 @@ module tb_vga_renderer;
 
         chk_px(5, 5,     C_WIN_A,    "S5 status bar (AI won)");
         chk_px(494, 254, C_SHIP,     "S5 AI ship revealed (5,5)");
+
+        // -------------------------------------------------------------------
+        // Scene 6 : S_PLAYER_TURN, cross strike (skill 01) from corner cursor (9,0).
+        //           Enemy ship at (9,1) lies inside the cross: it must blend as
+        //           water (never grey). Cross arms past the board are clipped.
+        //           Grid lines stay visible under the overlay.
+        // -------------------------------------------------------------------
+        clear_boards;
+        put(1, 9, 1, `CELL_SHIP);
+        set_scene(`S_PLAYER_TURN, `WIN_NONE, 4'd9, 4'd0, `ORIENT_H, 3'd0, 1'b1);
+        i_skill_type = 2'b01;
+        wait_frames(2);
+
+        chk_px(5, 5,     C_BANNER,   "S6 status bar (in progress)");
+        chk_px(592, 114, C_CURSOR,   "S6 cursor frame (9,0) corner");
+        chk_px(606, 114, C_SKILL_W,  "S6 cursor cell interior (9,0)");
+        chk_px(578, 114, C_SKILL_W,  "S6 cross left arm (8,0)");
+        chk_px(606, 142, C_SKILL_W,  "S6 cross down arm (9,1), hidden ship");
+        chk_px(578, 142, C_OCEAN,    "S6 outside cross (8,1)");
+        chk_px(606, 170, C_OCEAN,    "S6 outside cross (9,2)");
+        chk_px(619, 150, C_GRID,     "S6 grid kept under overlay (9,1)");
+        chk_px(625, 114, C_BG,       "S6 gutter right of AI board");
+
+        // -------------------------------------------------------------------
+        // Scene 7 : S_PLAYER_TURN, radar scan (skill 10) from corner cursor (0,9).
+        //           3x3 area is clipped to cells x 0..1, y 8..9. Hidden ship at (1,8).
+        // -------------------------------------------------------------------
+        clear_boards;
+        put(1, 1, 8, `CELL_SHIP);
+        set_scene(`S_PLAYER_TURN, `WIN_NONE, 4'd0, 4'd9, `ORIENT_H, 3'd0, 1'b1);
+        i_skill_type = 2'b10;
+        wait_frames(2);
+
+        chk_px(340, 360, C_CURSOR,   "S7 cursor frame (0,9) left edge");
+        chk_px(354, 366, C_SKILL_W,  "S7 radar corner cell (0,9)");
+        chk_px(382, 338, C_SKILL_W,  "S7 radar cell (1,8), hidden ship");
+        chk_px(382, 366, C_SKILL_W,  "S7 radar cell (1,9)");
+        chk_px(410, 338, C_OCEAN,    "S7 outside radar (2,8)");
+        chk_px(382, 310, C_OCEAN,    "S7 outside radar (1,7)");
 
         // ------------------------------------------------------------------
         repeat (5) @(posedge i_clk);
