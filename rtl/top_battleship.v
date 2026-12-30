@@ -8,6 +8,7 @@ module top_battleship #(
     input  wire [9:0] SW,
     input  wire [1:0] KEY,
     input  wire [4:1] GPIO,
+    output wire [1:0] KEYPAD_COM,
 
     output wire [9:0] LEDR,
     output wire [6:0] HEX0,
@@ -28,6 +29,7 @@ module top_battleship #(
     // 1. Global Clock, Synchronized Reset, and 25 MHz Pixel Tick
     // ------------------------------------------------------------------------
     wire w_clk = MAX10_CLK1_50;
+    assign KEYPAD_COM = 2'b00;
     wire w_rst_n;
     reg  r_pixel_tick;
 
