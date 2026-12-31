@@ -87,7 +87,7 @@ module tb_board_mem;
             @(negedge i_clk);
             set_write(board_sel, x, y, data);
             @(posedge i_clk);
-            @(negedge i_clk);
+            @(negedge i_clk); #1;
             i_wr_en        = 1'b0;
         end
     endtask
@@ -112,7 +112,7 @@ module tb_board_mem;
         input [1:0] expected_ai;
         input [1:0] expected_vga;
         begin
-            #1;
+            @(negedge i_clk); #1;
             check_data(2'd0, o_rd_fsm_data, expected_fsm);
             check_data(2'd1, o_rd_chk_data, expected_chk);
             check_data(2'd2, o_rd_ai_data, expected_ai);
@@ -166,7 +166,7 @@ module tb_board_mem;
                     i_rd_fsm_y = y;
                     i_rd_chk_x = x; 
                     i_rd_chk_y = y;
-                    #1;
+                    @(negedge i_clk); #1;
                     check_data(2'd0, o_rd_fsm_data, expected_player);
                     check_data(2'd1, o_rd_chk_data, expected_ai);
                 end
@@ -208,7 +208,7 @@ module tb_board_mem;
         i_rd_vga_x         = 4'd0; i_rd_vga_y = 4'd0;
 
         @(posedge i_clk);
-        @(negedge i_clk);
+        @(negedge i_clk); #1;
         i_rst_n = 1'b1;
         check_boards(`CELL_EMPTY, `CELL_EMPTY);
 
@@ -219,7 +219,7 @@ module tb_board_mem;
         write_cell(`BOARD_AI, 4'd0, 4'd0, `CELL_HIT);
         write_cell(`BOARD_AI, 4'd9, 4'd9, `CELL_SHIP);
 
-        @(negedge i_clk);
+        @(posedge i_clk); #1;
         i_rd_fsm_board_sel = `BOARD_PLAYER;
         i_rd_fsm_x = 4'd3; 
         i_rd_fsm_y = 4'd5;
@@ -245,16 +245,15 @@ module tb_board_mem;
         i_rd_vga_x = 4'd9; 
         i_rd_vga_y = 4'd9;
         check_reads(`CELL_HIT, `CELL_EMPTY, `CELL_MISS, `CELL_SHIP);
-        @(negedge i_clk);
+        @(posedge i_clk); #1;
         select_pair(4'd0, 4'd1, `BOARD_PLAYER, `BOARD_PLAYER, `BOARD_PLAYER);
         set_write(`BOARD_PLAYER, 4'd0, 4'd1, `CELL_HIT);
         check_reads(`CELL_SHIP, `CELL_SHIP, `CELL_SHIP, `CELL_SHIP);
         @(posedge i_clk);
         check_reads(`CELL_HIT, `CELL_HIT, `CELL_HIT, `CELL_HIT);
-        @(negedge i_clk);
         i_wr_en = 1'b0;
 
-        @(negedge i_clk);
+        @(posedge i_clk); #1;
         i_rd_fsm_board_sel = `BOARD_PLAYER;
         i_rd_fsm_x = 4'd0; 
         i_rd_fsm_y = 4'd1;
@@ -270,7 +269,6 @@ module tb_board_mem;
         check_reads(`CELL_HIT, `CELL_SHIP, `CELL_MISS, `CELL_EMPTY);
         @(posedge i_clk);
         check_reads(`CELL_HIT, `CELL_SHIP, `CELL_MISS, `CELL_EMPTY);
-        @(negedge i_clk);
         i_wr_en = 1'b0;
 
         i_rd_chk_board_sel = `BOARD_AI;
@@ -305,25 +303,24 @@ module tb_board_mem;
         write_cell(`BOARD_PLAYER, 4'd7, 4'd3, `CELL_EMPTY);
         check_pair(4'd7, 4'd3, `CELL_EMPTY, `CELL_HIT);
 
-        @(negedge i_clk);
+        @(posedge i_clk); #1;
         i_rst_n = 1'b0;
         set_write(`BOARD_PLAYER, 4'd9, 4'd9, `CELL_HIT);
         check_pair(4'd9, 4'd9, `CELL_MISS, `CELL_SHIP);
         @(posedge i_clk);
         check_pair(4'd9, 4'd9, `CELL_EMPTY, `CELL_EMPTY);
-        @(negedge i_clk);
         i_rst_n = 1'b1;
         i_wr_en = 1'b0;
         check_pair(4'd0, 4'd1, `CELL_EMPTY, `CELL_EMPTY);
 
         fill_boards(`CELL_MISS, `CELL_SHIP);
         check_boards(`CELL_MISS, `CELL_SHIP);
-        @(negedge i_clk);
+        @(posedge i_clk); #1;
         i_clear_all = 1'b1;
         set_write(`BOARD_AI, 4'd9, 4'd9, `CELL_HIT);
         check_pair(4'd9, 4'd9, `CELL_MISS, `CELL_SHIP);
         @(posedge i_clk);
-        @(negedge i_clk);
+        @(negedge i_clk); #1;
         i_clear_all = 1'b0;
         i_wr_en = 1'b0;
         check_boards(`CELL_EMPTY, `CELL_EMPTY);
@@ -333,9 +330,9 @@ module tb_board_mem;
         check_pair(4'd9, 4'd9, `CELL_SHIP, `CELL_HIT);
 
         if (err_cnt == 0)
-            $display("[PASS] tb_board_mem stage 2: %0d checks (partial module).", test_cnt);
+            $display("[PASS] tb_board_mem M9K: %0d checks.", test_cnt);
         else
-            $display("[FAIL] tb_board_mem stage 2: %0d errors / %0d checks.", err_cnt, test_cnt);
+            $display("[FAIL] tb_board_mem M9K: %0d errors / %0d checks.", err_cnt, test_cnt);
         $finish;
     end
 
