@@ -7,6 +7,8 @@ module top_battleship #(
     input  wire       MAX10_CLK1_50,
     input  wire [9:0] SW,
     input  wire [1:0] KEY,
+    input  wire [4:1] GPIO,
+    output wire [1:0] KEYPAD_COM,
 
     output wire [9:0] LEDR,
     output wire [6:0] HEX0,
@@ -27,6 +29,7 @@ module top_battleship #(
     // 1. Global Clock, Synchronized Reset, and 25 MHz Pixel Tick
     // ------------------------------------------------------------------------
     wire w_clk = MAX10_CLK1_50;
+    assign KEYPAD_COM = 2'b00;
     wire w_rst_n;
     reg  r_pixel_tick;
 
@@ -84,7 +87,7 @@ module top_battleship #(
     wire [1:0] w_rd_ai_data;
 
     // Group E: Between main_fsm, vga_renderer, hud_ctrl, and board_mem (Read Port 4)
-    wire [2:0] w_game_state;
+    wire [3:0] w_game_state;
     wire [1:0] w_winner;
     wire [2:0] w_cur_ship_idx;
     wire       w_place_valid;
@@ -95,6 +98,14 @@ module top_battleship #(
     wire [3:0] w_rd_vga_y;
     wire [1:0] w_rd_vga_data;
 
+    // [P1 新增] 技能與 AI 模式
+    wire        w_ai_mode;       // 0: 隨機, 1: 追蹤（離開 S_IDLE 時鎖存）
+    wire  [1:0] w_skill_type;    // SKILL_NONE / SKILL_CROSS / SKILL_RADAR
+    wire  [1:0] w_skill_stock;   // 可用技能次數 0~2
+    wire  [1:0] w_skill_charge;  // 充能進度 0~3
+    wire        w_radar_valid;
+    wire  [3:0] w_radar_count;   // 0~9
+
     // ------------------------------------------------------------------------
     // 3. Submodule Instantiations
     // ------------------------------------------------------------------------
@@ -104,6 +115,7 @@ module top_battleship #(
         .i_clk           (w_clk),
         .i_sw            (SW),
         .i_key_n         (KEY),
+        .i_dpad_n        (GPIO),
         .o_rst_n         (w_rst_n),
         .o_cursor_x      (w_cursor_x),
         .o_cursor_y      (w_cursor_y),
@@ -178,6 +190,12 @@ module top_battleship #(
         .o_place_valid      (w_place_valid),
         .o_player_hp        (w_player_hp),
         .o_ai_hp            (w_ai_hp),
+        .o_ai_mode          (w_ai_mode),
+        .o_skill_type       (w_skill_type),
+        .o_skill_stock      (w_skill_stock),
+        .o_skill_charge     (w_skill_charge),
+        .o_radar_valid      (w_radar_valid),
+        .o_radar_count      (w_radar_count),
         .o_clear_all        (w_clear_all),
         .o_wr_en            (w_wr_en),
         .o_wr_board_sel     (w_wr_board_sel),
@@ -199,6 +217,8 @@ module top_battleship #(
     ai_engine u_ai_engine (
         .i_clk         (w_clk),
         .i_rst_n       (w_rst_n),
+        .i_clear_all   (w_clear_all),
+        .i_ai_mode     (w_ai_mode),
         .i_ai_req      (w_ai_req),
         .i_rd_ai_data  (w_rd_ai_data),
         .o_rd_ai_x     (w_rd_ai_x),
@@ -220,6 +240,7 @@ module top_battleship #(
         .i_orient           (w_orient),
         .i_cur_ship_idx     (w_cur_ship_idx),
         .i_place_valid      (w_place_valid),
+        .i_skill_type       (w_skill_type),
         .i_rd_vga_data      (w_rd_vga_data),
         .o_rd_vga_board_sel (w_rd_vga_board_sel),
         .o_rd_vga_x         (w_rd_vga_x),
@@ -232,21 +253,25 @@ module top_battleship #(
     );
 
     hud_ctrl u_hud_ctrl (
-        .i_clk        (w_clk),
-        .i_rst_n      (w_rst_n),
-        .i_game_state (w_game_state),
-        .i_winner     (w_winner),
-        .i_cursor_x   (w_cursor_x),
-        .i_cursor_y   (w_cursor_y),
-        .i_player_hp  (w_player_hp),
-        .i_ai_hp      (w_ai_hp),
-        .o_hex5       (HEX5),
-        .o_hex4       (HEX4),
-        .o_hex3       (HEX3),
-        .o_hex2       (HEX2),
-        .o_hex1       (HEX1),
-        .o_hex0       (HEX0),
-        .o_ledr       (LEDR)
+        .i_clk          (w_clk),
+        .i_rst_n        (w_rst_n),
+        .i_game_state   (w_game_state),
+        .i_winner       (w_winner),
+        .i_cursor_x     (w_cursor_x),
+        .i_cursor_y     (w_cursor_y),
+        .i_player_hp    (w_player_hp),
+        .i_ai_hp        (w_ai_hp),
+        .i_skill_stock  (w_skill_stock),
+        .i_skill_charge (w_skill_charge),
+        .i_radar_valid  (w_radar_valid),
+        .i_radar_count  (w_radar_count),
+        .o_hex5         (HEX5),
+        .o_hex4         (HEX4),
+        .o_hex3         (HEX3),
+        .o_hex2         (HEX2),
+        .o_hex1         (HEX1),
+        .o_hex0         (HEX0),
+        .o_ledr         (LEDR)
     );
 
 endmodule
