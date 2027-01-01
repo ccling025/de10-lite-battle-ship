@@ -210,6 +210,7 @@ module tb_board_mem;
         @(posedge i_clk);
         @(negedge i_clk); #1;
         i_rst_n = 1'b1;
+        repeat (512) @(posedge i_clk);
         check_boards(`CELL_EMPTY, `CELL_EMPTY);
 
         write_cell(`BOARD_PLAYER, 4'd3, 4'd5, `CELL_MISS);
@@ -311,6 +312,7 @@ module tb_board_mem;
         check_pair(4'd9, 4'd9, `CELL_EMPTY, `CELL_EMPTY);
         i_rst_n = 1'b1;
         i_wr_en = 1'b0;
+        repeat (512) @(posedge i_clk);
         check_pair(4'd0, 4'd1, `CELL_EMPTY, `CELL_EMPTY);
 
         fill_boards(`CELL_MISS, `CELL_SHIP);
@@ -323,6 +325,7 @@ module tb_board_mem;
         @(negedge i_clk); #1;
         i_clear_all = 1'b0;
         i_wr_en = 1'b0;
+        repeat (512) @(posedge i_clk);
         check_boards(`CELL_EMPTY, `CELL_EMPTY);
 
         write_cell(`BOARD_PLAYER, 4'd9, 4'd9, `CELL_SHIP);
